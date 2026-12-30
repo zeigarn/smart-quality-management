@@ -1,0 +1,35 @@
+name: quality
+
+services:
+  database:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_DB: quality
+      POSTGRES_USER: quality
+      # The database is reachable only by the app. Set your own password anyway before you store real data.
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-local-only}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      # 127.0.0.1, because during the first start the image runs a temporary server on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "quality", "-d", "quality"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/quality
+      SPRING_DATASOURCE_USERNAME: quality
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-local-only}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  database:

@@ -1,0 +1,17 @@
+# Java
+target/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Editors
+.idea/
+*.iml
+.vscode/
+
+# Secrets and local settings
+.env
+.claude/
+.DS_Store
