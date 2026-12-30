@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: quality
+  # The connection comes from SPRING_DATASOURCE_URL, _USERNAME and _PASSWORD.
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      # If the database is gone, a request fails after 5 seconds. The default is 30.
+      connection-timeout: 5000
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  # Lets running requests finish before the application stops.
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never

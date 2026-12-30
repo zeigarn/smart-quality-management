@@ -1,0 +1,37 @@
+# Run by hand. Free hosting gives an app about a tenth of a processor and 512 MB of memory.
+# This measures how long a visitor would wait for a sleeping demo.
+name: Start-up time
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose up --build --wait --wait-timeout 240
+      - name: Measure
+        run: |
+          docker compose stop app
+          measure() {
+            docker run -d --name trial --cpus="$1" --memory=512m --network quality_default -p 127.0.0.1:8081:8080 \
+              -e SPRING_DATASOURCE_URL=jdbc:postgresql://database:5432/quality \
+              -e SPRING_DATASOURCE_USERNAME=quality -e SPRING_DATASOURCE_PASSWORD=local-only quality-app > /dev/null
+            start=$(date +%s)
+            until curl -fs -m 5 http://localhost:8081/actuator/health > /dev/null; do
+              if [ $(($(date +%s) - start)) -gt 420 ]; then docker logs trial; exit 1; fi
+              sleep 0.5
+            done
+            echo "| $1 | $(($(date +%s) - start)) s | $(docker stats --no-stream --format '{{.MemUsage}}' trial) |" >> "$GITHUB_STEP_SUMMARY"
+            docker rm -f trial > /dev/null
+          }
+          printf '| CPU | Until healthy | Memory |\n|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          measure 1
+          measure 0.1
+          measure 0.1
+          cat "$GITHUB_STEP_SUMMARY"
