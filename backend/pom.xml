@@ -71,6 +71,11 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <!-- Lists the exact libraries inside the application. CI checks this list for known vulnerabilities. -->
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+      </plugin>
       <!-- Runs the integration tests (*IT) in "verify". Unit tests (*Test) run in "test". -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
