@@ -72,4 +72,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.8.1 scan source --recursive /src
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      # pom.xml names few versions itself, so a scan of that file finds nothing. The build writes the full list.
+      - run: ./mvnw -B -ntp generate-resources
+        working-directory: backend
+      - run: |
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner:v2.8.1 scan source \
+            -L /src/backend/target/classes/META-INF/sbom/application.cdx.json \
+            -L /src/frontend/package-lock.json
