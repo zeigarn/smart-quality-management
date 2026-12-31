@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
-import { roles } from './labels'
+import { t, useLanguage } from './language'
 import { AccountPage } from './pages/AccountPage'
 import { ActionPage } from './pages/ActionPage'
 import { ActionsPage } from './pages/ActionsPage'
@@ -21,11 +21,14 @@ import { UsersPage } from './pages/UsersPage'
 import { MeProvider, signOut, useCan, useMe, useMeQuery, type Me } from './session'
 import { ErrorMessage, useSubmit } from './ui/form'
 import { Icon, Sign, type IconName } from './ui/icons'
+import { LanguageButton } from './ui/LanguageButton'
 import { Empty, Loaded, PageTitle, TextLink } from './ui/layout'
 import { Notices } from './ui/notice'
 import { Sheet } from './ui/sheet'
 
 export function App() {
+  // Draws every page again when the language changes. What is typed stays.
+  useLanguage()
   const me = useMeQuery()
   /** Who used this page last. After a while without work the session ends, but what was typed should not. */
   const [last, setLast] = useState<Me | null>(null)
@@ -49,15 +52,15 @@ type Section = [path: string, name: string, icon: IconName]
 function useSections(): Section[] {
   const can = useCan()
   const sections: [...Section, visible: boolean][] = [
-    ['/', 'Today', 'today', can.workOnQuality],
-    ['/lots', 'Lots', 'lots', can.workOnQuality],
-    ['/nonconformities', 'Nonconformities', 'nonconformities', can.workOnQuality],
-    ['/corrective-actions', 'Corrective actions', 'actions', can.workOnQuality],
-    ['/products', 'Products and plans', 'products', can.workOnQuality],
-    ['/defect-types', 'Defect types', 'defects', can.decide],
-    ['/reports', 'Reports', 'reports', can.decide],
-    ['/users', 'Accounts', 'accounts', can.manageUsers],
-    ['/audit-log', 'Audit log', 'audit', can.readAudit],
+    ['/', t.app.today, 'today', can.workOnQuality],
+    ['/lots', t.app.lots, 'lots', can.workOnQuality],
+    ['/nonconformities', t.app.nonconformities, 'nonconformities', can.workOnQuality],
+    ['/corrective-actions', t.app.actions, 'actions', can.workOnQuality],
+    ['/products', t.app.products, 'products', can.workOnQuality],
+    ['/defect-types', t.app.defectTypes, 'defects', can.decide],
+    ['/reports', t.app.reports, 'reports', can.decide],
+    ['/users', t.app.accounts, 'accounts', can.manageUsers],
+    ['/audit-log', t.app.audit, 'audit', can.readAudit],
   ]
   return sections.filter(([, , , visible]) => visible).map(([path, name, icon]) => [path, name, icon])
 }
@@ -93,7 +96,7 @@ function Shell() {
         href="#main"
         className="sr-only z-20 rounded-xl bg-raised p-3 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
-        Skip to the content
+        {t.app.skip}
       </a>
       <TopBar />
       <main
@@ -143,7 +146,7 @@ function TopBar() {
         Smart Quality Management
       </p>
       <nav
-        aria-label="Main"
+        aria-label={t.app.main}
         className={sections.length > 5 ? 'order-last w-full' : 'max-[88rem]:order-last max-[88rem]:w-full'}
       >
         <ul className="flex flex-wrap gap-x-7">
@@ -176,18 +179,19 @@ function Person() {
     <div>
       <div className="flex flex-wrap items-center gap-x-5">
         <p className="min-w-0 break-words">
-          <span className="font-semibold">{me.fullName}</span> <span className="text-muted">{roles[me.role]}</span>
+          <span className="font-semibold">{me.fullName}</span> <span className="text-muted">{t.roles[me.role]}</span>
         </p>
         <span className="flex items-center gap-5">
-          <TextLink to="/account">Password</TextLink>
+          <TextLink to="/account">{t.app.password}</TextLink>
           <button
             type="button"
             disabled={pending}
             className="min-h-11 font-medium underline decoration-field underline-offset-4 hover:decoration-current"
             onClick={() => void run(signOut)}
           >
-            Sign out
+            {t.app.signOut}
           </button>
+          <LanguageButton />
         </span>
       </div>
       <ErrorMessage error={error} />
@@ -209,7 +213,7 @@ function Dock() {
     `flex h-15 flex-col items-center justify-center gap-0.5 border-t-3 text-xs font-medium ${here ? 'border-ink text-ink' : 'border-transparent text-muted'}`
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <nav aria-label="Main" className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col px-1">
+      <nav aria-label={t.app.main} className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col px-1">
         {direct.map(([path, name, icon]) => (
           <Link key={path} to={path} aria-current={isHere(path) ? 'page' : undefined} className={item(isHere(path))}>
             <Icon name={icon} className="size-5.5" />
@@ -218,11 +222,11 @@ function Dock() {
         ))}
         <button type="button" aria-haspopup="dialog" className={item(inRest)} onClick={() => setOpenOn(pathname)}>
           <Icon name="more" className="size-5.5" />
-          More
+          {t.app.more}
         </button>
       </nav>
       {openOn === pathname && (
-        <Sheet title="More" onClose={() => setOpenOn(null)}>
+        <Sheet title={t.app.more} onClose={() => setOpenOn(null)}>
           {rest.length > 0 && (
             <ul className="mb-5 divide-y divide-line border-y border-line">
               {rest.map(([path, name, icon]) => (
@@ -251,9 +255,11 @@ function Dock() {
 function NotFound() {
   return (
     <>
-      <PageTitle title="Page not found" />
+      <PageTitle title={t.app.notFound} />
       <Empty>
-        This page does not exist, or your role does not include it. <TextLink to="/">Go to the start</TextLink>
+        {t.app.notFoundText((text) => (
+          <TextLink to="/">{text}</TextLink>
+        ))}
       </Empty>
     </>
   )

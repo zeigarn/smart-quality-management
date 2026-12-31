@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, data, type Schemas } from '../api/client'
-import { daysAgo, isoDate } from '../format'
+import { daysAgo, formatMonth, formatShortMonth, isoDate } from '../format'
+import { t } from '../language'
 import { Input, Select } from '../ui/form'
 import { DataTable, Empty, FilterBar, Loaded, PageTitle, Panel, TextLink, useFilters } from '../ui/layout'
 import { useProducts } from './queries'
@@ -28,30 +29,30 @@ export function ReportsPage() {
   })
   return (
     <>
-      <PageTitle title="Reports" />
+      <PageTitle title={t.app.reports} />
       <FilterBar>
         {/* The fields keep an unfinished date. The report waits for a complete one. */}
         <Input
-          label="From"
+          label={t.reports.from}
           name="from"
           type="date"
           defaultValue={from}
           onChange={(e) => e.target.value && filters.set('from', e.target.value)}
         />
         <Input
-          label="To"
+          label={t.reports.to}
           name="to"
           type="date"
           defaultValue={to}
           onChange={(e) => e.target.value && filters.set('to', e.target.value)}
         />
         <Select
-          label="Product"
+          label={t.common.product}
           name="product"
           value={filters.get('product')}
           onChange={(e) => filters.set('product', e.target.value)}
         >
-          <option value="">All</option>
+          <option value="">{t.common.all}</option>
           {products.data?.map((p) => (
             <option key={p.id} value={p.id}>
               {p.code} {p.name}
@@ -61,37 +62,33 @@ export function ReportsPage() {
       </FilterBar>
       <div className="mt-8 grid items-start gap-9 lg:grid-cols-[3fr_2fr] lg:gap-x-10">
         <div className="grid min-w-0 gap-9">
-          <Panel title="Inspected lots by month of production">
+          <Panel title={t.reports.byMonth}>
             <Loaded query={months}>
               {(rows) =>
-                rows.length === 0 ? (
-                  <Empty>No lot from these days has been inspected.</Empty>
-                ) : (
-                  <Months rows={withGaps(rows).slice(-12)} />
-                )
+                rows.length === 0 ? <Empty>{t.reports.noLots}</Empty> : <Months rows={withGaps(rows).slice(-12)} />
               }
             </Loaded>
           </Panel>
-          <Panel title="Rejected inspections by product">
+          <Panel title={t.reports.byProduct}>
             <Loaded query={inspections}>
               {(all) => {
                 const rows = all.filter((r) => !productId || r.productId === productId)
-                if (rows.length === 0) return <Empty>No completed inspections in these days.</Empty>
+                if (rows.length === 0) return <Empty>{t.reports.noInspections}</Empty>
                 return (
                   <DataTable
-                    caption="Rejected inspections by product"
+                    caption={t.reports.byProduct}
                     rows={rows}
                     rowKey={(r) => r.productId}
                     columns={[
                       {
-                        name: 'Product',
+                        name: t.common.product,
                         cell: (r) => (
                           <TextLink to={`/products/${r.productId}`}>{`${r.productCode} ${r.productName}`}</TextLink>
                         ),
                       },
-                      { name: 'Completed', number: true, cell: (r) => r.completed },
-                      { name: 'Rejected', number: true, cell: (r) => r.rejected },
-                      { name: 'Share', number: true, cell: (r) => `${Math.round((r.rejected / r.completed) * 100)}%` },
+                      { name: t.reports.completed, number: true, cell: (r) => r.completed },
+                      { name: t.reports.rejected, number: true, cell: (r) => r.rejected },
+                      { name: t.reports.share, number: true, cell: (r) => percent(r.rejected, r.completed) },
                     ]}
                   />
                 )
@@ -99,19 +96,19 @@ export function ReportsPage() {
             </Loaded>
           </Panel>
         </div>
-        <Panel title="Nonconformities by defect type">
+        <Panel title={t.reports.byDefect}>
           <Loaded query={defects}>
             {(rows) => {
-              if (rows.length === 0) return <Empty>No nonconformities in these days.</Empty>
+              if (rows.length === 0) return <Empty>{t.reports.noNonconformities}</Empty>
               const most = Math.max(...rows.map((r) => r.nonconformities))
               return (
                 <DataTable
-                  caption="Nonconformities by defect type"
+                  caption={t.reports.byDefect}
                   rows={rows}
                   rowKey={(r) => r.defectTypeId}
                   columns={[
                     {
-                      name: 'Defect type',
+                      name: t.common.defectType,
                       cell: (r) => (
                         <>
                           <TextLink to={`/nonconformities?defect=${r.defectTypeId}`}>{r.name}</TextLink>
@@ -124,8 +121,8 @@ export function ReportsPage() {
                         </>
                       ),
                     },
-                    { name: 'Number', number: true, cell: (r) => <strong>{r.nonconformities}</strong> },
-                    { name: 'Parts', number: true, cell: (r) => r.quantityAffected },
+                    { name: t.reports.count, number: true, cell: (r) => <strong>{r.nonconformities}</strong> },
+                    { name: t.reports.parts, number: true, cell: (r) => r.quantityAffected },
                   ]}
                 />
               )
@@ -139,12 +136,11 @@ export function ReportsPage() {
 
 type Month = Schemas['MonthCount']
 
-const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' })
-const longMonth = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 /** The first day of a month such as "2026-12-01", in the time zone of the reader. */
 const firstDay = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1)
+const percent = (part: number, all: number) => t.format.percent(Math.round((part / all) * 100))
 const share = (r: { inspected: number; rejected: number }) =>
-  r.inspected === 0 ? '' : `${Math.round((r.rejected / r.inspected) * 100)}%`
+  r.inspected === 0 ? '' : percent(r.rejected, r.inspected)
 
 /** The server leaves out months without a lot. On a time axis they need their place. */
 export function withGaps(rows: Month[]): Month[] {
@@ -166,11 +162,11 @@ function Months({ rows }: { rows: Month[] }) {
       <ul aria-hidden="true" className="mt-4 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
         <li className="flex items-center gap-2">
           <span className="size-2.5 bg-stop" />
-          Rejected by an inspection, share below the month
+          {t.reports.legendRejected}
         </li>
         <li className="flex items-center gap-2">
           <span className="size-2.5 bg-field" />
-          Accepted
+          {t.reports.accepted}
         </li>
       </ul>
       <div aria-hidden="true" className="flex items-end">
@@ -185,17 +181,17 @@ function Months({ rows }: { rows: Month[] }) {
               {r.rejected > 0 && <div className="bg-stop" style={height(r.rejected)} />}
             </div>
             <div className="border-t border-field pt-1.5 leading-5">
-              <p className="font-medium">{shortMonth.format(firstDay(r.month))}</p>
-              <p className={r.rejected > 0 ? 'font-semibold text-stop' : 'text-muted'}>{share(r) || 'none'}</p>
+              <p className="font-medium">{formatShortMonth(firstDay(r.month))}</p>
+              <p className={r.rejected > 0 ? 'font-semibold text-stop' : 'text-muted'}>{share(r) || t.reports.none}</p>
             </div>
           </div>
         ))}
       </div>
       <table className="sr-only">
-        <caption>Inspected lots by month of production</caption>
+        <caption>{t.reports.byMonth}</caption>
         <thead>
           <tr>
-            {['Month', 'Inspected', 'Rejected', 'Share'].map((name) => (
+            {[t.reports.month, t.reports.inspected, t.reports.rejected, t.reports.share].map((name) => (
               <th key={name} scope="col">
                 {name}
               </th>
@@ -205,7 +201,7 @@ function Months({ rows }: { rows: Month[] }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.month}>
-              <th scope="row">{longMonth.format(firstDay(r.month))}</th>
+              <th scope="row">{formatMonth(firstDay(r.month))}</th>
               <td>{r.inspected}</td>
               <td>{r.rejected}</td>
               <td>{share(r)}</td>

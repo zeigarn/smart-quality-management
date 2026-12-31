@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, data, everything, type Schemas } from '../api/client'
 import { formatDate, formatTime } from '../format'
 import { ncNumber } from '../labels'
+import { fromServer, t } from '../language'
 import { useCan } from '../session'
 import { Button, buttonClass, ErrorMessage, Form, Input, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
@@ -30,7 +31,7 @@ function Content({ lot }: { lot: Lot }) {
   const exceptions = useExceptions(lot.id)
   return (
     <>
-      <PageTitle title={`Lot ${lot.lotNumber}`} above={<BackLink to="/lots">Lots</BackLink>}>
+      <PageTitle title={t.common.lotNamed(lot.lotNumber)} above={<BackLink to="/lots">{t.app.lots}</BackLink>}>
         <LotTag status={lot.status} large />
       </PageTitle>
       <div className="grid items-start gap-9 lg:grid-cols-[1fr_21rem] lg:gap-x-10">
@@ -39,11 +40,11 @@ function Content({ lot }: { lot: Lot }) {
           <Inspections lot={lot} />
           <div className="min-w-0 max-lg:order-1">
             <Panel
-              title="Nonconformities"
+              title={t.app.nonconformities}
               side={
                 lot.status !== 'REJECTED' && (
                   <Button look="secondary" onClick={() => setReporting(true)}>
-                    Report a defect
+                    {t.lot.report}
                   </Button>
                 )
               }
@@ -52,15 +53,11 @@ function Content({ lot }: { lot: Lot }) {
             </Panel>
           </div>
           {reporting && (
-            <Sheet title="Report a defect" onClose={() => setReporting(false)}>
-              <p className="mb-5">
-                {lot.status === 'RELEASED'
-                  ? 'This lot is released. Your report takes the release back and puts the lot on hold.'
-                  : 'Your report puts the lot on hold.'}
-              </p>
+            <Sheet title={t.lot.report} onClose={() => setReporting(false)}>
+              <p className="mb-5">{lot.status === 'RELEASED' ? t.lot.reportReleased : t.lot.reportHolds}</p>
               <Form
-                submit="Report defect"
-                done="Defect reported, lot on hold"
+                submit={t.lot.send}
+                done={t.lot.reported}
                 onSubmit={async (values) => {
                   const body = { lotId: lot.id, report: readReport(values) }
                   await data(api.POST('/api/nonconformities', { body }))
@@ -83,22 +80,22 @@ function Content({ lot }: { lot: Lot }) {
             </div>
           )}
           <div className="min-w-0 max-lg:order-1">
-            <Panel title="About this lot" plain>
+            <Panel title={t.lot.about} plain>
               <Facts
                 items={[
                   [
-                    'Product',
+                    t.common.product,
                     <TextLink to={`/products/${lot.productId}`}>{`${lot.productCode} ${lot.productName}`}</TextLink>,
                   ],
-                  ['Quantity', `${lot.quantity} parts`],
-                  ['Produced', formatDate(lot.producedOn)],
-                  ['Recorded', <Signed at={lot.createdAt} by={lot.createdByName} />],
+                  [t.common.quantity, t.common.parts(lot.quantity)],
+                  [t.common.produced, formatDate(lot.producedOn)],
+                  [t.lot.recorded, <Signed at={lot.createdAt} by={lot.createdByName} />],
                   [
-                    lot.status === 'REJECTED' ? 'Rejected' : 'Released',
+                    lot.status === 'REJECTED' ? t.lot.rejected : t.lot.released,
                     lot.decidedAt && <Signed at={lot.decidedAt} by={lot.decidedByName} />,
                   ],
-                  ['Note', lot.decisionNote],
-                  ['Used as is', exceptions.length > 0 ? <Exceptions of={exceptions} /> : null],
+                  [t.lot.note, lot.decisionNote],
+                  [t.lot.usedAsIs, exceptions.length > 0 ? <Exceptions of={exceptions} /> : null],
                 ]}
               />
             </Panel>
@@ -130,11 +127,11 @@ function Inspections({ lot }: { lot: Lot }) {
   const releasable = useDecisionCheck(lot).data?.againstRelease.length === 0
   return (
     <Panel
-      title="Inspections"
+      title={t.lot.inspections}
       side={
         running ? (
           <Link to={`/inspections/${running.id}`} className={buttonClass()}>
-            Continue the inspection
+            {t.lot.continue}
           </Link>
         ) : (
           undecided &&
@@ -142,7 +139,7 @@ function Inspections({ lot }: { lot: Lot }) {
           nonconformities.isSuccess &&
           !open && (
             <Button look={releasable ? 'secondary' : 'primary'} onClick={() => void start()} disabled={pending}>
-              {inspections.data.length === 0 ? 'Start inspection' : 'Inspect again'}
+              {inspections.data.length === 0 ? t.lot.start : t.lot.again}
             </Button>
           )
         )
@@ -152,15 +149,15 @@ function Inspections({ lot }: { lot: Lot }) {
       <Loaded query={inspections}>
         {(items) =>
           items.length === 0 ? (
-            <Empty>This lot has not been inspected yet.</Empty>
+            <Empty>{t.lot.notInspected}</Empty>
           ) : (
             <DataTable
-              caption="Inspections of this lot"
+              caption={t.lot.inspectionsOf}
               rows={items}
               rowKey={(i) => i.id}
               columns={[
                 {
-                  name: 'Started',
+                  name: t.common.started,
                   oneLine: true,
                   cell: (i) => (
                     <TextLink row to={`/inspections/${i.id}`}>
@@ -168,9 +165,9 @@ function Inspections({ lot }: { lot: Lot }) {
                     </TextLink>
                   ),
                 },
-                { name: 'By', cell: (i) => i.startedByName },
-                { name: 'Plan', cell: (i) => `Revision ${i.planRevision}` },
-                { name: 'Result', cell: (i) => <InspectionTag status={i.status} result={i.result} /> },
+                { name: t.lot.by, cell: (i) => i.startedByName },
+                { name: t.common.plan, cell: (i) => t.common.revision(i.planRevision) },
+                { name: t.lot.result, cell: (i) => <InspectionTag status={i.status} result={i.result} /> },
               ]}
             />
           )
@@ -207,15 +204,15 @@ function Nonconformities({ lotId }: { lotId: string }) {
     <Loaded query={query}>
       {(items) =>
         items.length === 0 ? (
-          <Empty>No defects have been reported for this lot.</Empty>
+          <Empty>{t.lot.noDefects}</Empty>
         ) : (
           <DataTable
-            caption="Nonconformities of this lot"
+            caption={t.lot.nonconformitiesOf}
             rows={items}
             rowKey={(n) => n.id}
             columns={[
               {
-                name: 'Number',
+                name: t.common.number,
                 oneLine: true,
                 cell: (n) => (
                   <TextLink row to={`/nonconformities/${n.id}`}>
@@ -223,9 +220,9 @@ function Nonconformities({ lotId }: { lotId: string }) {
                   </TextLink>
                 ),
               },
-              { name: 'Defect', cell: (n) => n.defectTypeName },
-              { name: 'Severity', cell: (n) => <SeverityText severity={n.severity} /> },
-              { name: 'Status', cell: (n) => <NonconformityTag status={n.status} /> },
+              { name: t.common.defect, cell: (n) => n.defectTypeName },
+              { name: t.common.severity, cell: (n) => <SeverityText severity={n.severity} /> },
+              { name: t.common.status, cell: (n) => <NonconformityTag status={n.status} /> },
             ]}
           />
         )
@@ -251,34 +248,34 @@ function Decision({ lot }: { lot: Lot }) {
   const exceptions = useExceptions(lot.id)
   const params = { path: { lotId: lot.id } }
   return (
-    <Panel title="Release" face>
+    <Panel title={t.lot.release} face>
       <Loaded query={check}>
         {({ againstRelease, againstRejection }) => (
           <div className="grid gap-4">
             {againstRelease.length > 0 ? (
               <div>
-                <p className="mb-2 font-medium">This lot cannot be released yet:</p>
+                <p className="mb-2 font-medium">{t.lot.notYet}</p>
                 <ul className="grid list-disc gap-1 pl-5">
                   {againstRelease.map((reason) => (
-                    <li key={reason}>{reason}</li>
+                    <li key={reason}>{fromServer(reason)}</li>
                   ))}
                 </ul>
               </div>
             ) : (
               <p className="font-medium text-go">
-                Nothing stands in the way. {!can.decide && 'An engineer or a manager can release this lot.'}
+                {t.lot.clear} {!can.decide && t.lot.whoReleases}
               </p>
             )}
             {againstRelease.length === 0 && exceptions.length > 0 && (
               <div>
-                <p>These defects stay in the lot, approved for use as is:</p>
+                <p>{t.lot.exceptions}</p>
                 <Exceptions of={exceptions} />
               </div>
             )}
             {can.decide && againstRelease.length === 0 && (
               <Form
-                submit="Release lot"
-                done="Lot released"
+                submit={t.lot.releaseLot}
+                done={t.lot.lotReleased}
                 onSubmit={async (values) => {
                   await data(
                     api.POST('/api/lots/{lotId}/release', {
@@ -289,19 +286,19 @@ function Decision({ lot }: { lot: Lot }) {
                   await refresh()
                 }}
               >
-                <Input label="Note (optional)" name="note" />
+                <Input label={t.lot.noteOptional} name="note" />
               </Form>
             )}
             {can.decide && againstRejection.length === 0 && (
               <Button look="danger" onClick={() => setRejecting(true)}>
-                Reject the whole lot
+                {t.lot.rejectWhole}
               </Button>
             )}
             {rejecting && (
-              <Sheet title={`Reject lot ${lot.lotNumber}`} onClose={() => setRejecting(false)}>
+              <Sheet title={t.lot.rejectNamed(lot.lotNumber)} onClose={() => setRejecting(false)}>
                 <Form
-                  submit="Reject lot"
-                  done="Lot rejected"
+                  submit={t.lot.reject}
+                  done={t.lot.lotRejected}
                   look="danger"
                   onSubmit={async (values) => {
                     const body = { note: values.text('note'), version: lot.version }
@@ -309,8 +306,8 @@ function Decision({ lot }: { lot: Lot }) {
                     await refresh()
                   }}
                 >
-                  <p>A rejected lot can never be released again.</p>
-                  <TextArea label="Reason" name="note" />
+                  <p>{t.lot.forEver}</p>
+                  <TextArea label={t.common.reason} name="note" />
                 </Form>
               </Sheet>
             )}

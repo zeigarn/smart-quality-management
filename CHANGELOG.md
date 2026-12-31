@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The pages in Turkish beside English, with comma numbers and Turkish dates. The browser's language decides until somebody chooses another one. Number fields accept a comma and a point in both languages.
+- Sample data with Turkish texts, for `DEMO_LANGUAGE=tr`.
+
 ### Changed
 
 - A new look, the face of a measuring instrument: measured values are large figures, and one ruler for each characteristic shows all samples between their limits, with the zones outside hatched. Before, each value had a gauge of its own.

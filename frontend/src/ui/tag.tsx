@@ -1,17 +1,6 @@
 import type { ReactNode } from 'react'
-import {
-  actionStatuses,
-  inspectionStates,
-  lotStatuses,
-  nonconformityStatuses,
-  planStatuses,
-  severities,
-  type ActionStatus,
-  type LotStatus,
-  type NonconformityStatus,
-  type PlanStatus,
-  type Severity,
-} from '../labels'
+import type { ActionStatus, LotStatus, NonconformityStatus, PlanStatus, Severity } from '../labels'
+import { t } from '../language'
 
 export type Tone = 'plain' | 'wait' | 'go' | 'stop' | 'ended'
 
@@ -56,7 +45,7 @@ function Tag({ tone, large, children }: { tone: Tone; large?: boolean; children:
 const lotTones: Record<LotStatus, Tone> = { PENDING: 'plain', ON_HOLD: 'wait', RELEASED: 'go', REJECTED: 'stop' }
 export const LotTag = ({ status, large }: { status: LotStatus; large?: boolean }) => (
   <Tag tone={lotTones[status]} large={large}>
-    {lotStatuses[status]}
+    {t.lotStatuses[status]}
   </Tag>
 )
 
@@ -69,7 +58,7 @@ const ncTones: Record<NonconformityStatus, Tone> = {
 }
 export const NonconformityTag = ({ status, large }: { status: NonconformityStatus; large?: boolean }) => (
   <Tag tone={ncTones[status]} large={large}>
-    {nonconformityStatuses[status]}
+    {t.nonconformityStatuses[status]}
   </Tag>
 )
 
@@ -81,13 +70,13 @@ const actionTones: Record<ActionStatus, Tone> = {
 }
 export const ActionTag = ({ status, large }: { status: ActionStatus; large?: boolean }) => (
   <Tag tone={actionTones[status]} large={large}>
-    {actionStatuses[status]}
+    {t.actionStatuses[status]}
   </Tag>
 )
 
 const planTones: Record<PlanStatus, Tone> = { DRAFT: 'wait', RELEASED: 'go', RETIRED: 'ended' }
 export const PlanTag = ({ status }: { status: PlanStatus }) => (
-  <Tag tone={planTones[status]}>{planStatuses[status]}</Tag>
+  <Tag tone={planTones[status]}>{t.planStatuses[status]}</Tag>
 )
 
 export function InspectionTag({
@@ -103,11 +92,11 @@ export function InspectionTag({
   const tone = { IN_PROGRESS: 'plain', CANCELLED: 'ended', ACCEPTED: 'go', REJECTED: 'stop' } as const
   return (
     <Tag tone={tone[state]} large={large}>
-      {inspectionStates[state]}
+      {t.inspectionStates[state]}
     </Tag>
   )
 }
 
 export function SeverityText({ severity }: { severity: Severity }) {
-  return <span className={severity === 'CRITICAL' ? 'font-semibold text-stop' : ''}>{severities[severity]}</span>
+  return <span className={severity === 'CRITICAL' ? 'font-semibold text-stop' : ''}>{t.severities[severity]}</span>
 }

@@ -42,7 +42,11 @@ The first start takes a few minutes. Then open <http://localhost:8080> and sign 
 | `manager2@example.com` | Quality manager | NC-00011 again, and here it can be approved |
 | `admin@example.com` | Administrator | Accounts and audit log |
 
-The company, people and parts are made up. To delete everything again:
+The company, people and parts are made up. The pages are in Turkish if the browser is, and can be switched at the top. For sample data with Turkish texts, put `DEMO_LANGUAGE=tr` before the command of the first start.
+
+Türkçe: Sayfaların tamamı Türkçe de kullanılabilir. Uygulama hiçbir fabrikada kullanılmadı; şirket, kişiler ve parçalar kurmacadır.
+
+To delete everything again:
 
 ```sh
 docker compose -f compose.yaml -f compose.demo.yaml down --volumes
@@ -128,7 +132,7 @@ The project includes application-specific business logic, automated tests, archi
 
 ## Limits
 
-- One company and one site per installation. All text is in English.
+- One company and one site per installation. The pages are in English and Turkish; what people type stays in the language they typed it in.
 - No attachments, no e-mail notifications, no measuring devices, no connection to other systems.
 - A lot is released or rejected as a whole.
 - Automatic accessibility checks find only part of all problems. No one has tested the pages with a screen reader.

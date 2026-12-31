@@ -2,10 +2,26 @@
 // So the sample data obeys every rule of the application. It needs Node.js 24 and nothing else.
 //
 //   QUALITY_URL=http://localhost:8080 ADMIN_PASSWORD=... node demo/load.mjs
+//
+// DEMO_LANGUAGE=tr writes the same records with Turkish texts.
+
+import { turkish } from "./turkish.mjs";
 
 const url = process.env.QUALITY_URL ?? "http://localhost:8080";
 const adminPassword = process.env.ADMIN_PASSWORD ?? "first-demo-password";
 const password = "demo-quality-2027";
+const inTurkish = process.env.DEMO_LANGUAGE === "tr";
+
+/** What people write into the fields. Codes, units and the names of people are the same in every language. */
+const texts = ["name", "title", "description", "reason", "note", "rootCause"];
+
+/** For JSON.stringify: puts the texts of a request into the language that was asked for. */
+function translate(key, value) {
+  if (!inTurkish || !texts.includes(key) || typeof value !== "string")
+    return value;
+  if (!turkish[value]) throw new Error(`No Turkish text for "${value}"`);
+  return turkish[value];
+}
 
 class Person {
   cookies = new Map();
@@ -24,7 +40,7 @@ class Person {
         "X-XSRF-TOKEN": this.cookies.get("XSRF-TOKEN") ?? "",
         ...(body && { "Content-Type": "application/json" }),
       },
-      body: body && JSON.stringify(body),
+      body: body && JSON.stringify(body, translate),
     });
     for (const cookie of response.headers.getSetCookie()) {
       const [, name, value] = /^([^=]+)=([^;]*)/.exec(cookie);

@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { api, ApiError, data, type Schemas } from '../api/client'
-import { formatExcess, formatLimits, parseNumber } from '../format'
+import { formatExcess, formatLimits, formatNumber, localNumber, parseNumber } from '../format'
 import { ncNumber } from '../labels'
+import { language, t } from '../language'
 import { useCan, useMe } from '../session'
 import { Button, ErrorMessage, Form, TextArea, useSubmit } from '../ui/form'
 import { isWithin, Ruler } from '../ui/gauge'
@@ -37,8 +38,10 @@ export function InspectionPage() {
       {(value) => (
         <>
           <PageTitle
-            title={`Inspection of lot ${value.summary.lotNumber}`}
-            above={<BackLink to={`/lots/${value.summary.lotId}`}>Lot {value.summary.lotNumber}</BackLink>}
+            title={t.inspection.title(value.summary.lotNumber)}
+            above={
+              <BackLink to={`/lots/${value.summary.lotId}`}>{t.common.lotNamed(value.summary.lotNumber)}</BackLink>
+            }
           >
             <InspectionTag status={value.summary.status} result={value.summary.result} large />
           </PageTitle>
@@ -61,13 +64,16 @@ function Finished({ inspection }: { inspection: Inspection }) {
       <Panel plain>
         <Facts
           items={[
-            ['Product', `${summary.productCode} ${summary.productName}`],
-            ['Plan', `Revision ${plan.revision}`],
-            ['Started', <Signed at={summary.startedAt} by={summary.startedByName} />],
-            ['Finished', summary.finishedAt && <Signed at={summary.finishedAt} by={summary.finishedByName} />],
-            ['Reason for the cancellation', summary.cancelReason],
+            [t.common.product, `${summary.productCode} ${summary.productName}`],
+            [t.common.plan, t.common.revision(plan.revision)],
+            [t.common.started, <Signed at={summary.startedAt} by={summary.startedByName} />],
             [
-              'Nonconformity',
+              t.inspection.finished,
+              summary.finishedAt && <Signed at={summary.finishedAt} by={summary.finishedByName} />,
+            ],
+            [t.inspection.cancelReason, summary.cancelReason],
+            [
+              t.inspection.nonconformity,
               summary.nonconformityId && summary.nonconformityNumber && (
                 <TextLink to={`/nonconformities/${summary.nonconformityId}`}>
                   {ncNumber(summary.nonconformityNumber)}
@@ -92,13 +98,19 @@ function Finished({ inspection }: { inspection: Inspection }) {
                 const decimals = decimalsOf(c, measurements)
                 return (
                   <li key={sampleNo} className="min-w-0">
-                    <p className="text-muted">Sample {sampleNo}</p>
+                    <p className="text-muted">{t.inspection.sample(sampleNo)}</p>
                     <p className={`reading my-1 ${sizeOf(c, 6)} ${m && !m.conforming ? 'text-stop' : ''}`}>
-                      {m ? (m.numericValue?.toFixed(decimals) ?? (m.attributeOk ? 'OK' : 'Not OK')) : 'No value'}
+                      {!m
+                        ? t.inspection.noValue
+                        : m.numericValue !== null
+                          ? formatNumber(m.numericValue, decimals)
+                          : m.attributeOk
+                            ? t.inspection.ok
+                            : t.inspection.notOk}
                     </p>
                     {m && !m.conforming && (
                       <p className="font-medium text-stop">
-                        {(m.numericValue !== null && formatExcess(m.numericValue, c)) || 'Does not conform'}
+                        {(m.numericValue !== null && formatExcess(m.numericValue, c)) || t.inspection.fails}
                       </p>
                     )}
                   </li>
@@ -173,17 +185,14 @@ function NotSaved({ inspection }: { inspection: Inspection }) {
     samples(c).flatMap((n) => {
       const change = draft[place(c.id, n)]
       return change && !same(saved[place(c.id, n)], change.mine)
-        ? [`${c.name}, sample ${n}: ${inWords(change.mine)}`]
+        ? [`${t.inspection.sampleOf(c.name, n)}: ${inWords(change.mine)}`]
         : []
     }),
   )
   if (lines.length === 0) return null
   return (
     <div role="alert" className="grid justify-items-start gap-3 rounded-2xl bg-hold-wash p-5 text-hold sm:p-6">
-      <p className="font-medium">
-        This inspection was finished before you saved these values, so they do not count. If one of them does not
-        conform, report a defect on the lot.
-      </p>
+      <p className="font-medium">{t.inspection.notSaved}</p>
       <ul className="tabular-nums">
         {lines.map((line) => (
           <li key={line}>{line}</li>
@@ -196,33 +205,42 @@ function NotSaved({ inspection }: { inspection: Inspection }) {
           setDraft({})
         }}
       >
-        Discard them
+        {t.inspection.discard}
       </Button>
     </div>
   )
 }
 
 /** A value as it is shown outside its field. */
-const inWords = (text: string) => ({ yes: 'OK', no: 'Not OK', '': 'no value' })[text.trim()] ?? text.trim()
+const inWords = (text: string) =>
+  ({ yes: t.inspection.ok, no: t.inspection.notOk, '': t.inspection.noValueInside })[text.trim()] ??
+  localNumber(text.trim())
 
 function toEntries({ plan, measurements }: Inspection): Entries {
   const decimals = new Map(plan.characteristics.map((c) => [c.id, decimalsOf(c, measurements)]))
   return Object.fromEntries(
     measurements.map((m) => [
       place(m.characteristicId, m.sampleNo),
-      m.numericValue !== null ? m.numericValue.toFixed(decimals.get(m.characteristicId)) : m.attributeOk ? 'yes' : 'no',
+      m.numericValue !== null
+        ? formatNumber(m.numericValue, decimals.get(m.characteristicId))
+        : m.attributeOk
+          ? 'yes'
+          : 'no',
     ]),
   )
 }
+
+/** A typed number with the decimal sign of the current language, whichever it was typed with. */
+const rewritten = (text: string) => (parseNumber(text) === null ? text : localNumber(text.trim().replace(',', '.')))
 
 type Judgement = 'empty' | 'unreadable' | 'conforms' | 'fails'
 
 /** Why the server would not accept a number, or null. */
 export function objection(text: string) {
   const number = parseNumber(text)
-  if (number === null) return 'Not a number'
-  if (/[.,]\d{5,}\s*$/.test(text)) return 'At most 4 decimals'
-  return Math.abs(number) >= 1e8 ? 'Too large' : null
+  if (number === null) return t.inspection.notNumber
+  if (/[.,]\d{5,}\s*$/.test(text)) return t.inspection.decimals
+  return Math.abs(number) >= 1e8 ? t.inspection.tooLarge : null
 }
 
 export function judge(c: Characteristic, text: string): Judgement {
@@ -249,6 +267,15 @@ function Measuring({ inspection }: { inspection: Inspection }) {
   const [{ entries, conflicts }, setFields] = useState(() =>
     merge(summary.version, toEntries(base), readDraft(summary.id, me.id)),
   )
+  // The numbers in the fields follow the language, so that a point and a comma do not stand side by side.
+  const [writtenIn, setWrittenIn] = useState(language)
+  if (writtenIn !== language) {
+    setWrittenIn(language)
+    setFields((old) => ({
+      ...old,
+      entries: Object.fromEntries(Object.entries(old.entries).map(([at, text]) => [at, rewritten(text)])),
+    }))
+  }
   const [step, setStep] = useState<'measuring' | 'describing' | 'cancelling'>('measuring')
   const [outdated, setOutdated] = useState(false)
   const { error, pending, run } = useSubmit()
@@ -350,7 +377,7 @@ function Measuring({ inspection }: { inspection: Inspection }) {
   return (
     <>
       <p className="-mt-3 mb-6 text-muted lg:-mt-5">
-        {summary.productCode} {summary.productName}, plan revision {plan.revision}, started by {summary.startedByName}
+        {t.inspection.about(`${summary.productCode} ${summary.productName}`, plan.revision, summary.startedByName)}
       </p>
       <div ref={grid} onKeyDown={next} className="grid items-start gap-5 lg:grid-cols-2">
         {plan.characteristics.map((c) => (
@@ -370,7 +397,7 @@ function Measuring({ inspection }: { inspection: Inspection }) {
                 return conflict ? (
                   <Choice
                     key={n}
-                    label={`${c.name}, sample ${n}`}
+                    label={t.inspection.sampleOf(c.name, n)}
                     sampleNo={n}
                     mine={conflict.mine}
                     theirs={text}
@@ -391,20 +418,17 @@ function Measuring({ inspection }: { inspection: Inspection }) {
       {can.decide && (
         <div className="mt-8 px-1">
           <Button look="danger" onClick={() => setStep('cancelling')}>
-            Cancel inspection
+            {t.inspection.cancel}
           </Button>
         </div>
       )}
 
       {step === 'describing' && failing > 0 && (
-        <Sheet title="Describe the nonconformity" onClose={close}>
-          <p className="mb-5">
-            {failing === 1 ? '1 value does' : `${failing} values do`} not conform. Completing the inspection rejects the
-            lot and puts it on hold.
-          </p>
+        <Sheet title={t.inspection.describe} onClose={close}>
+          <p className="mb-5">{t.inspection.describeText(failing)}</p>
           <Form
-            submit="Reject lot and complete"
-            done="Inspection completed, lot on hold"
+            submit={t.inspection.reject}
+            done={t.inspection.rejected}
             onSubmit={(values) => complete(readReport(values))}
           >
             <ReportFields quantity={summary.lotQuantity} />
@@ -412,10 +436,10 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         </Sheet>
       )}
       {step === 'cancelling' && (
-        <Sheet title="Cancel this inspection" onClose={close}>
+        <Sheet title={t.inspection.cancelTitle} onClose={close}>
           <Form
-            submit="Cancel inspection"
-            done="Inspection cancelled"
+            submit={t.inspection.cancel}
+            done={t.inspection.cancelled}
             look="danger"
             onSubmit={async (values) => {
               const body = { reason: values.text('reason'), version: summary.version }
@@ -424,11 +448,8 @@ function Measuring({ inspection }: { inspection: Inspection }) {
               await refresh()
             }}
           >
-            <p>
-              For an inspection that was started by mistake. It then counts for nothing. This is not possible when a
-              saved value is outside its limits.
-            </p>
-            <TextArea label="Reason" name="reason" />
+            <p>{t.inspection.cancelText}</p>
+            <TextArea label={t.common.reason} name="reason" />
           </Form>
         </Sheet>
       )}
@@ -439,19 +460,15 @@ function Measuring({ inspection }: { inspection: Inspection }) {
             {!outdated && <ErrorMessage error={error} />}
             {(outdated || isStale(error)) && (
               <div role="alert" className="grid justify-items-start gap-3 rounded-xl bg-hold-wash p-4 text-hold">
-                <p className="font-medium">
-                  Someone else saved values for this inspection. Load them first. Where you have both changed the same
-                  value, you choose which one counts.
-                </p>
+                <p className="font-medium">{t.inspection.others}</p>
                 <Button look="secondary" disabled={pending} onClick={() => void run(load)}>
-                  Load the values of the others
+                  {t.inspection.loadOthers}
                 </Button>
               </div>
             )}
             {undecided > 0 && (
               <p role="alert" className="rounded-xl bg-hold-wash p-4 font-medium text-hold">
-                You and someone else have changed {undecided === 1 ? 'the same value' : `the same ${undecided} values`}.
-                Choose which one counts in the marked {undecided === 1 ? 'field' : 'fields'}.
+                {t.inspection.conflicts(undecided)}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -472,19 +489,19 @@ function Measuring({ inspection }: { inspection: Inspection }) {
                   ))}
               </div>
               <p role="status" className="mr-auto tabular-nums">
-                <span className="font-semibold">
-                  {all.length - missing} of {all.length}
-                </span>{' '}
-                values
+                {t.inspection.filled(all.length - missing, all.length)}
                 {failing > 0 && ', '}
                 {failing > 0 && (
                   <span className="font-semibold text-stop-on-bar">
-                    {failing} outside<span className="max-sm:sr-only"> the limits</span>
+                    {t.inspection.outside(failing)}
+                    <span className="max-sm:sr-only">{t.inspection.theLimits}</span>
                   </span>
                 )}
                 {unreadable > 0 && ', '}
-                {unreadable > 0 && <span className="font-semibold text-stop-on-bar">{unreadable} cannot be read</span>}
-                {!saved && <span className="max-sm:sr-only">, not saved yet</span>}
+                {unreadable > 0 && (
+                  <span className="font-semibold text-stop-on-bar">{t.inspection.unreadable(unreadable)}</span>
+                )}
+                {!saved && <span className="max-sm:sr-only">{t.inspection.unsaved}</span>}
               </p>
               <div className="flex gap-2.5">
                 <Button
@@ -493,23 +510,18 @@ function Measuring({ inspection }: { inspection: Inspection }) {
                   onClick={() =>
                     void run(save).then(
                       (worked) =>
-                        worked &&
-                        notify(
-                          unreadable === 0
-                            ? 'Values saved'
-                            : `Saved, but not ${unreadable === 1 ? 'the value' : `the ${unreadable} values`} that cannot be read`,
-                        ),
+                        worked && notify(unreadable === 0 ? t.inspection.saved : t.inspection.savedExcept(unreadable)),
                     )
                   }
                 >
-                  Save
+                  {t.common.save}
                 </Button>
                 <Button
                   look="bar"
                   disabled={pending || missing > 0 || undecided > 0}
                   onClick={() => (failing > 0 ? setStep('describing') : void run(() => complete(null)))}
                 >
-                  Complete
+                  {t.inspection.complete}
                 </Button>
               </div>
             </div>
@@ -526,7 +538,7 @@ function Choice({
   sampleNo,
   mine,
   theirs,
-  author = 'Someone else',
+  author = t.inspection.someoneElse,
   onChoose,
 }: {
   label: string
@@ -538,13 +550,13 @@ function Choice({
 }) {
   const button = 'grid min-h-12 w-full content-center bg-raised px-3 py-1.5 text-left transition-colors hover:bg-wash'
   return (
-    <div role="group" aria-label={`${label}, two values`} className="min-w-0">
+    <div role="group" aria-label={t.inspection.twoValues(label)} className="min-w-0">
       <p aria-hidden="true" className="mb-1.5 text-muted">
-        Sample {sampleNo}
+        {t.inspection.sample(sampleNo)}
       </p>
       <div className="grid gap-0.5 bg-hold p-0.5">
         {[
-          { text: mine, whose: 'Yours' },
+          { text: mine, whose: t.inspection.yours },
           { text: theirs, whose: author },
         ].map(({ text, whose }) => (
           <button key={whose} type="button" className={button} onClick={() => onChoose(text)}>
@@ -570,13 +582,13 @@ function Sample({
   onChange: (text: string) => void
 }) {
   const judgement = judge(c, text)
-  const label = `${c.name}, sample ${sampleNo}`
+  const label = t.inspection.sampleOf(c.name, sampleNo)
   const id = `m-${c.id}-${sampleNo}`
 
   if (c.kind === 'ATTRIBUTE') {
     return (
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-muted">Sample {sampleNo}</legend>
+        <legend className="mb-1.5 text-muted">{t.inspection.sample(sampleNo)}</legend>
         <div className="grid grid-cols-2 rounded-xl border border-field bg-raised">
           {(['yes', 'no'] as const).map((value) => (
             <label
@@ -593,11 +605,11 @@ function Sample({
                 type="radio"
                 className="absolute inset-0 cursor-pointer opacity-0"
                 name={id}
-                aria-label={`${label}: ${value === 'yes' ? 'OK' : 'Not OK'}`}
+                aria-label={`${label}: ${value === 'yes' ? t.inspection.ok : t.inspection.notOk}`}
                 checked={text === value}
                 onChange={() => onChange(value)}
               />
-              {value === 'yes' ? 'OK' : 'Not OK'}
+              {value === 'yes' ? t.inspection.ok : t.inspection.notOk}
             </label>
           ))}
         </div>
@@ -609,13 +621,13 @@ function Sample({
   const verdict = {
     empty: '',
     unreadable: objection(text),
-    conforms: 'OK',
+    conforms: t.inspection.ok,
     fails: number !== null && formatExcess(number, c),
   }[judgement]
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="block text-muted">
-        <span aria-hidden="true">Sample {sampleNo}</span>
+        <span aria-hidden="true">{t.inspection.sample(sampleNo)}</span>
         <span className="sr-only">{label}</span>
       </label>
       {/* It reads like a display. The line below it says that something can be entered. */}
@@ -625,6 +637,8 @@ function Sample({
         autoComplete="off"
         value={text}
         onChange={(e) => onChange(e.target.value)}
+        // A number typed with the other decimal sign then looks like its neighbours.
+        onBlur={() => localNumber(text) !== text && onChange(localNumber(text))}
         // Out from under the bar.
         onFocus={(e) => e.target.scrollIntoView({ block: 'nearest' })}
         aria-invalid={wrong || undefined}

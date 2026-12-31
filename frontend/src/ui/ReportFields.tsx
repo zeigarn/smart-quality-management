@@ -1,44 +1,39 @@
-import { severities, type Severity } from '../labels'
+import type { Severity } from '../labels'
+import { t } from '../language'
 import { useDefectTypes } from '../pages/queries'
 import { Input, options, Select, TextArea, type Values } from './form'
 
 /** What was found, the same for an inspection and for a report by hand. */
 export function ReportFields({ quantity }: { quantity: number }) {
   const types = useDefectTypes()
-  const active = types.data?.filter((t) => t.active)
+  const active = types.data?.filter((type) => type.active)
   return (
     <>
       <div className="grid gap-5 sm:grid-cols-2">
         <Select
-          label="Defect type"
+          label={t.common.defectType}
           name="defectTypeId"
           key={types.isSuccess ? 'ready' : 'loading'}
-          hint={
-            types.isError
-              ? 'The list could not be loaded. Close this and try again.'
-              : active?.length === 0
-                ? 'There are no defect types yet. An engineer adds them on the page “Defect types”.'
-                : undefined
-          }
+          hint={types.isError ? t.common.listFailed : active?.length === 0 ? t.report.noTypes : undefined}
         >
-          {active?.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
+          {active?.map((type) => (
+            <option key={type.id} value={type.id}>
+              {type.name}
             </option>
           ))}
         </Select>
-        <Select label="Severity" name="severity">
-          {options(severities)}
+        <Select label={t.common.severity} name="severity">
+          {options(t.severities)}
         </Select>
       </div>
       <Input
-        label="Parts affected"
+        label={t.report.affected}
         name="quantityAffected"
         inputMode="numeric"
         autoComplete="off"
-        hint={`Of ${quantity} in the lot`}
+        hint={t.report.ofLot(quantity)}
       />
-      <TextArea label="Description" name="description" />
+      <TextArea label={t.report.description} name="description" />
     </>
   )
 }

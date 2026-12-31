@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, data } from '../api/client'
 import { formatDate } from '../format'
-import { actionStatuses, caNumber, type ActionStatus } from '../labels'
+import { caNumber, type ActionStatus } from '../labels'
+import { t } from '../language'
 import { useCan } from '../session'
 import { ActionFields } from '../ui/ActionFields'
 import { Button, Form } from '../ui/form'
@@ -45,28 +46,28 @@ export function ActionsPage() {
   })
   return (
     <>
-      <PageTitle title="Corrective actions">
-        {can.decide && <Button onClick={() => setOpening(true)}>New corrective action</Button>}
+      <PageTitle title={t.app.actions}>
+        {can.decide && <Button onClick={() => setOpening(true)}>{t.actions.new}</Button>}
       </PageTitle>
       {opening && <OpenAction onClose={() => setOpening(false)} />}
       <FilterBar>
-        <Search filters={filters} placeholder="Number or title" />
-        <StatusFilter filters={filters} labels={{ [NOT_CLOSED]: 'Not closed', ...actionStatuses }} />
+        <Search filters={filters} placeholder={t.actions.search} />
+        <StatusFilter filters={filters} labels={{ [NOT_CLOSED]: t.actions.notClosed, ...t.actionStatuses }} />
       </FilterBar>
       <Panel>
         <Loaded query={list}>
           {(page) => (
             <>
               {page.items.length === 0 ? (
-                <NoMatch filters={filters}>No corrective actions yet.</NoMatch>
+                <NoMatch filters={filters}>{t.actions.none}</NoMatch>
               ) : (
                 <DataTable
-                  caption="Corrective actions"
+                  caption={t.app.actions}
                   rows={page.items}
                   rowKey={(a) => a.id}
                   columns={[
                     {
-                      name: 'Number',
+                      name: t.common.number,
                       oneLine: true,
                       cell: (a) => (
                         <TextLink row to={`/corrective-actions/${a.id}`}>
@@ -74,21 +75,21 @@ export function ActionsPage() {
                         </TextLink>
                       ),
                     },
-                    { name: 'Title', cell: (a) => a.title },
-                    { name: 'Owner', cell: (a) => a.ownerName },
-                    { name: 'Open tasks', number: true, cell: (a) => a.openTasks },
+                    { name: t.common.title, cell: (a) => a.title },
+                    { name: t.common.owner, cell: (a) => a.ownerName },
+                    { name: t.actions.openTasks, number: true, cell: (a) => a.openTasks },
                     {
-                      name: 'Next due',
+                      name: t.actions.nextDue,
                       oneLine: true,
                       cell: (a) =>
                         a.nextDueOn && (
                           <span className={a.overdue ? 'font-semibold text-stop' : ''}>
                             {formatDate(a.nextDueOn)}
-                            {a.overdue && ', overdue'}
+                            {a.overdue && t.actions.overdue}
                           </span>
                         ),
                     },
-                    { name: 'Status', cell: (a) => <ActionTag status={a.status} /> },
+                    { name: t.common.status, cell: (a) => <ActionTag status={a.status} /> },
                   ]}
                 />
               )}
@@ -105,10 +106,10 @@ function OpenAction({ onClose }: { onClose: () => void }) {
   const refresh = useRefresh()
   const navigate = useNavigate()
   return (
-    <Sheet title="New corrective action" onClose={onClose}>
+    <Sheet title={t.actions.new} onClose={onClose}>
       <Form
-        submit="Open corrective action"
-        done="Corrective action opened"
+        submit={t.actions.open}
+        done={t.actions.opened}
         onSubmit={async (values) => {
           const body = { title: values.text('title'), ownerId: values.choice('ownerId') }
           const action = await data(api.POST('/api/corrective-actions', { body }))

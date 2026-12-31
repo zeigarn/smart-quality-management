@@ -1,3 +1,5 @@
+import { formatNumber } from '../format'
+
 interface Limits {
   lowerLimit: number | null
   upperLimit: number | null
@@ -96,12 +98,12 @@ export function Ruler({ values, limits }: { values: (number | null)[]; limits: L
         .filter((v) => at(v) > 3 && at(v) < 97 && bounds.every((b) => Math.abs(at(b) - at(v)) > 8))
         .map((v) => (
           <Figure key={v} at={at(v)} className="text-muted max-sm:hidden">
-            {v.toFixed(digits)}
+            {formatNumber(v, digits)}
           </Figure>
         ))}
       {bounds.map((b) => (
         <Figure key={b} at={at(b)} className="text-lg font-semibold">
-          {b.toFixed(digits)}
+          {formatNumber(b, digits)}
         </Figure>
       ))}
       {[...needles].map(([value, numbers]) => (

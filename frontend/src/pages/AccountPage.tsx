@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../language'
 import { useMe } from '../session'
 import { PageTitle, Panel } from '../ui/layout'
 import { PasswordForm } from './SignInPage'
@@ -8,12 +9,12 @@ export function AccountPage() {
   const [saved, setSaved] = useState(0)
   return (
     <div className="max-w-xl">
-      <PageTitle title="Password" above={me.email} />
+      <PageTitle title={t.app.password} above={me.email} />
       <Panel face>
         <PasswordForm
           key={saved}
-          submit="Change password"
-          done="Password changed, other devices signed out"
+          submit={t.signIn.change}
+          done={t.signIn.changed}
           onDone={() => setSaved((n) => n + 1)}
         />
       </Panel>

@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { api, data, type Schemas } from '../api/client'
-import { formatLimits, formatTime, parseNumber } from '../format'
+import { formatLimits, formatNumber, formatTime, parseNumber } from '../format'
+import { t } from '../language'
 import { useCan } from '../session'
 import { Button, ErrorMessage, Form, Input, mistake, Opened, Select, useSubmit, type Values } from '../ui/form'
 import { BackLink, DataTable, Empty, Loaded, PageTitle, Panel } from '../ui/layout'
@@ -34,10 +35,10 @@ export function ProductPage() {
     <Loaded query={product}>
       {(p) => (
         <>
-          <PageTitle title={`${p.code} ${p.name}`} above={<BackLink to="/products">Products and plans</BackLink>}>
+          <PageTitle title={`${p.code} ${p.name}`} above={<BackLink to="/products">{t.app.products}</BackLink>}>
             {can.decide && p.active && plans.isSuccess && !plans.data.some((plan) => plan.status === 'DRAFT') && (
               <Button onClick={() => void create()} disabled={pending}>
-                {plans.data.length === 0 ? 'Create inspection plan' : 'New revision'}
+                {plans.data.length === 0 ? t.product.createPlan : t.product.newRevision}
               </Button>
             )}
           </PageTitle>
@@ -46,7 +47,7 @@ export function ProductPage() {
             {(items) =>
               items.length === 0 ? (
                 <Panel>
-                  <Empty>This product has no inspection plan yet, so its lots cannot be inspected.</Empty>
+                  <Empty>{t.product.noPlan}</Empty>
                 </Panel>
               ) : (
                 <div className="grid gap-9">
@@ -70,23 +71,23 @@ function PlanPanel({ plan }: { plan: Plan }) {
   const draft = plan.status === 'DRAFT'
   const params = { path: { id: plan.id } }
   return (
-    <Panel title={`Revision ${plan.revision}`} side={<PlanTag status={plan.status} />}>
-      {plan.releasedAt && <p className="mb-2 pt-3.5 text-muted">Released {formatTime(plan.releasedAt)}</p>}
+    <Panel title={t.common.revision(plan.revision)} side={<PlanTag status={plan.status} />}>
+      {plan.releasedAt && <p className="mb-2 pt-3.5 text-muted">{t.product.releasedAt(formatTime(plan.releasedAt))}</p>}
       {draft && can.decide && editing ? (
         <Opened record={plan}>{(opened) => <PlanEditor plan={opened} onDone={() => setEditing(false)} />}</Opened>
       ) : (
         <>
           {plan.characteristics.length === 0 ? (
-            <Empty>No characteristics yet.</Empty>
+            <Empty>{t.product.empty}</Empty>
           ) : (
             <DataTable
-              caption={`Characteristics of revision ${plan.revision}`}
+              caption={t.product.characteristicsOf(plan.revision)}
               rows={plan.characteristics}
               rowKey={(c) => c.id}
               columns={[
-                { name: 'Characteristic', cell: (c) => c.name },
-                { name: 'Accepted', cell: formatLimits },
-                { name: 'Samples', number: true, cell: (c) => c.sampleSize },
+                { name: t.product.characteristic, cell: (c) => c.name },
+                { name: t.product.accepted, cell: formatLimits },
+                { name: t.product.samples, number: true, cell: (c) => c.sampleSize },
               ]}
             />
           )}
@@ -94,22 +95,22 @@ function PlanPanel({ plan }: { plan: Plan }) {
             <div className="mt-4 grid gap-4 border-t border-line pt-4">
               <div>
                 <Button look="secondary" onClick={() => setEditing(true)}>
-                  Change draft
+                  {t.product.changeDraft}
                 </Button>
               </div>
               {can.approve ? (
                 <Form
-                  submit="Release plan"
-                  done="Plan released"
+                  submit={t.product.release}
+                  done={t.product.released}
                   onSubmit={async () => {
                     await data(api.POST('/api/plans/{id}/release', { params, body: { version: plan.version } }))
                     await refresh()
                   }}
                 >
-                  <p>New inspections then use this revision. A released plan can no longer be changed.</p>
+                  <p>{t.product.releaseText}</p>
                 </Form>
               ) : (
-                <p className="text-muted">A manager releases the plan.</p>
+                <p className="text-muted">{t.product.whoReleases}</p>
               )}
             </div>
           )}
@@ -132,9 +133,11 @@ function limit(values: Values, index: number, name: 'lowerLimit' | 'upperLimit')
   const text = values.text(field)
   if (text.trim() === '') return null
   const number = parseNumber(text)
-  if (number === null) throw mistake(field, 'Enter a number, such as 19.98.')
+  if (number === null) throw mistake(field, t.product.enterNumber)
   return number
 }
+
+const limitText = (limit: number | null | undefined) => (typeof limit === 'number' ? formatNumber(limit) : '')
 
 function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
   const refresh = useRefresh()
@@ -146,8 +149,8 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
   const [nextKey, setNextKey] = useState(lines.length)
   return (
     <Form
-      submit="Save draft"
-      done="Draft saved"
+      submit={t.product.saveDraft}
+      done={t.product.draftSaved}
       onCancel={plan.characteristics.length > 0 ? onDone : undefined}
       onSubmit={async (values) => {
         const characteristics = lines.map(({ kind }, i) => {
@@ -175,13 +178,13 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
         const name = (field: string) => `characteristics[${i}].${field}`
         return (
           <fieldset key={line.key} className="rounded-2xl bg-paper p-4 shadow-surface">
-            <legend className="float-left mb-3 w-full font-semibold">Characteristic {i + 1}</legend>
+            <legend className="float-left mb-3 w-full font-semibold">{t.product.characteristicNo(i + 1)}</legend>
             <div className="clear-both grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="sm:col-span-2">
-                <Input label="Name" name={name('name')} defaultValue={line.start?.name} />
+                <Input label={t.common.name} name={name('name')} defaultValue={line.start?.name} />
               </div>
               <Select
-                label="How is it checked?"
+                label={t.product.how}
                 name={name('kind')}
                 value={line.kind}
                 onChange={(e) =>
@@ -190,11 +193,11 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
                   )
                 }
               >
-                <option value="NUMERIC">Measured value</option>
-                <option value="ATTRIBUTE">Yes or no</option>
+                <option value="NUMERIC">{t.product.measured}</option>
+                <option value="ATTRIBUTE">{t.format.yesOrNo}</option>
               </Select>
               <Input
-                label="Samples"
+                label={t.product.samples}
                 name={name('sampleSize')}
                 inputMode="numeric"
                 autoComplete="off"
@@ -203,27 +206,27 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
               {line.kind === 'NUMERIC' && (
                 <>
                   <Input
-                    label="Lower limit"
+                    label={t.product.lower}
                     name={name('lowerLimit')}
                     inputMode="decimal"
-                    defaultValue={line.start?.lowerLimit ?? ''}
+                    defaultValue={limitText(line.start?.lowerLimit)}
                   />
                   <Input
-                    label="Upper limit"
+                    label={t.product.upper}
                     name={name('upperLimit')}
                     inputMode="decimal"
-                    defaultValue={line.start?.upperLimit ?? ''}
+                    defaultValue={limitText(line.start?.upperLimit)}
                   />
-                  <Input label="Unit" name={name('unit')} defaultValue={line.start?.unit ?? 'mm'} />
+                  <Input label={t.product.unit} name={name('unit')} defaultValue={line.start?.unit ?? 'mm'} />
                 </>
               )}
               <div className="flex items-end">
                 <Button
                   look="secondary"
-                  aria-label={`Remove characteristic ${i + 1}`}
+                  aria-label={t.product.removeNo(i + 1)}
                   onClick={() => setLines((old) => old.filter((l) => l.key !== line.key))}
                 >
-                  Remove
+                  {t.product.remove}
                 </Button>
               </div>
             </div>
@@ -238,7 +241,7 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
             setNextKey((k) => k + 1)
           }}
         >
-          Add characteristic
+          {t.product.add}
         </Button>
       </div>
     </Form>

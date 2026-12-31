@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { t } from '../language'
 import { Icon } from './icons'
 
 interface SheetProps {
@@ -50,7 +51,7 @@ export function Sheet({ title, onClose, isPrivate, children }: SheetProps) {
           {onClose && (
             <button
               type="button"
-              aria-label="Close"
+              aria-label={t.common.close}
               onClick={onClose}
               className="-m-1.5 grid size-11 place-items-center rounded-xl text-muted hover:bg-wash hover:text-ink"
             >

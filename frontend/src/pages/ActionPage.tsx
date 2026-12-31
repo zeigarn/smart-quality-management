@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { api, data, everything, type Schemas } from '../api/client'
 import { formatDate, formatTime, isoDate } from '../format'
 import { caNumber, ncNumber } from '../labels'
+import { t } from '../language'
 import { useCan, useMe } from '../session'
 import { Button, Form, Input, Opened, Select, TextArea } from '../ui/form'
 import { History } from '../ui/History'
@@ -27,7 +28,7 @@ export function ActionPage() {
         <>
           <PageTitle
             title={`${caNumber(a.number)} ${a.title}`}
-            above={<BackLink to="/corrective-actions">Corrective actions</BackLink>}
+            above={<BackLink to="/corrective-actions">{t.app.actions}</BackLink>}
           >
             <ActionTag status={a.status} large />
           </PageTitle>
@@ -39,12 +40,12 @@ export function ActionPage() {
               <Linked actionId={a.id} />
             </div>
             <div className="grid min-w-0 gap-9">
-              <Panel title="About this action" plain>
+              <Panel title={t.action.about} plain>
                 <Facts
                   items={[
-                    ['Owner', a.ownerName],
-                    ['Opened', <Signed at={a.openedAt} by={a.openedByName} />],
-                    ['Verified', a.verifiedAt && <Signed at={a.verifiedAt} by={a.verifiedByName} />],
+                    [t.common.owner, a.ownerName],
+                    [t.action.opened, <Signed at={a.openedAt} by={a.openedByName} />],
+                    [t.action.verified, a.verifiedAt && <Signed at={a.verifiedAt} by={a.verifiedByName} />],
                   ]}
                 />
               </Panel>
@@ -66,11 +67,11 @@ function RootCause({ a }: { a: Action }) {
   const editable = can.decide && canPlan(a)
   return (
     <Panel
-      title="Cause"
+      title={t.action.cause}
       side={
         editable && (
           <Button look="secondary" onClick={() => setEditing(true)}>
-            {a.rootCause ? 'Change' : 'Record the cause'}
+            {a.rootCause ? t.common.change : t.action.recordCause}
           </Button>
         )
       }
@@ -78,15 +79,15 @@ function RootCause({ a }: { a: Action }) {
       {a.rootCause ? (
         <p className="max-w-prose pt-3.5 break-words whitespace-pre-line">{a.rootCause}</p>
       ) : (
-        <Empty>The cause is not known yet.</Empty>
+        <Empty>{t.action.noCause}</Empty>
       )}
       {editing && editable && (
-        <Sheet title="Cause" onClose={() => setEditing(false)}>
+        <Sheet title={t.action.cause} onClose={() => setEditing(false)}>
           <Opened record={a}>
             {(opened) => (
               <Form
-                submit="Save cause"
-                done="Cause saved"
+                submit={t.action.saveCause}
+                done={t.action.causeSaved}
                 onSubmit={async (values) => {
                   const params = { path: { id: a.id } }
                   const body = { rootCause: values.text('rootCause'), version: opened.version }
@@ -96,10 +97,10 @@ function RootCause({ a }: { a: Action }) {
                 }}
               >
                 <TextArea
-                  label="Why did the defect happen?"
+                  label={t.action.why}
                   name="rootCause"
                   defaultValue={opened.rootCause ?? ''}
-                  hint="Ask “why” until the answer is something you can change."
+                  hint={t.action.whyHint}
                 />
               </Form>
             )}
@@ -118,20 +119,20 @@ function Tasks({ a }: { a: Action }) {
   const editable = can.decide && canPlan(a)
   return (
     <Panel
-      title="Tasks"
+      title={t.action.tasks}
       side={
         editable && (
           <Button look="secondary" onClick={() => setAdding(true)}>
-            Add task
+            {t.action.addTask}
           </Button>
         )
       }
     >
       {adding && editable && (
-        <Sheet title="New task" onClose={() => setAdding(false)}>
+        <Sheet title={t.action.newTask} onClose={() => setAdding(false)}>
           <Form
-            submit="Add task"
-            done="Task added"
+            submit={t.action.addTask}
+            done={t.action.taskAdded}
             onSubmit={async (values) => {
               const body = {
                 description: values.text('description'),
@@ -144,26 +145,22 @@ function Tasks({ a }: { a: Action }) {
               await refresh()
             }}
           >
-            <TextArea label="What has to be done?" name="description" />
+            <TextArea label={t.action.whatToDo} name="description" />
             <div className="grid gap-5 sm:grid-cols-2">
-              <Select
-                label="By whom?"
-                name="assigneeId"
-                hint={people.isError ? 'The list could not be loaded. Close this and try again.' : undefined}
-              >
+              <Select label={t.action.byWhom} name="assigneeId" hint={people.isError ? t.common.listFailed : undefined}>
                 {people.data?.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.fullName}
                   </option>
                 ))}
               </Select>
-              <Input label="Until when?" name="dueOn" type="date" min={isoDate(new Date())} />
+              <Input label={t.action.untilWhen} name="dueOn" type="date" min={isoDate(new Date())} />
             </div>
           </Form>
         </Sheet>
       )}
       {a.tasks.length === 0 ? (
-        <Empty>No tasks yet. The work starts when the cause and a first task are recorded.</Empty>
+        <Empty>{t.action.noTasks}</Empty>
       ) : (
         <ul className="-mb-4 divide-y divide-line">
           {a.tasks.map((task) => (
@@ -195,35 +192,33 @@ function Task({ task }: { task: Schemas['TaskView'] }) {
           <p className="font-medium break-words">{task.description}</p>
           <p className="text-sm text-muted">
             {task.completedAt ? (
-              <>
-                Completed {formatTime(task.completedAt)} by {task.completedByName}
-              </>
+              t.action.completed(formatTime(task.completedAt), task.completedByName)
             ) : (
               <>
                 {task.assigneeName},{' '}
                 <span className={task.overdue ? 'font-semibold text-stop' : ''}>
-                  {task.overdue ? 'overdue since' : 'due on'} {formatDate(task.dueOn)}
+                  {t.action.due(formatDate(task.dueOn), task.overdue)}
                 </span>
               </>
             )}
           </p>
           {task.completionNote && <p className="mt-1 break-words whitespace-pre-line">{task.completionNote}</p>}
           {!task.completedAt && mine && task.actionStatus === 'ANALYSIS' && (
-            <p className="mt-1 text-sm">This can be completed when the cause is recorded.</p>
+            <p className="mt-1 text-sm">{t.action.needsCause}</p>
           )}
         </div>
         {!task.completedAt && mine && task.actionStatus === 'IN_PROGRESS' && (
           <Button look="secondary" onClick={() => setCompleting(true)}>
-            Complete
+            {t.action.complete}
           </Button>
         )}
       </div>
       {completing && !task.completedAt && (
-        <Sheet title="Complete this task" onClose={() => setCompleting(false)}>
+        <Sheet title={t.action.completeTitle} onClose={() => setCompleting(false)}>
           <p className="mb-5 break-words">{task.description}</p>
           <Form
-            submit="Complete task"
-            done="Task completed"
+            submit={t.action.completeTask}
+            done={t.action.taskCompleted}
             onSubmit={async (values) => {
               const body = { note: values.text('note') || null }
               await data(api.POST('/api/tasks/{id}/complete', { params: { path: { id: task.id } }, body }))
@@ -231,7 +226,7 @@ function Task({ task }: { task: Schemas['TaskView'] }) {
               await refresh()
             }}
           >
-            <TextArea label="What was done? (optional)" name="note" />
+            <TextArea label={t.action.whatDone} name="note" />
           </Form>
         </Sheet>
       )}
@@ -246,21 +241,19 @@ function Verification({ a }: { a: Action }) {
   const [effective, setEffective] = useState(true)
   const waiting = a.status === 'VERIFICATION'
   return (
-    <Panel title="Verification" face>
+    <Panel title={t.action.verification} face>
       {a.verificationNote && (
         <div className="mb-3">
-          <p className="font-medium">{a.status === 'CLOSED' ? 'Effective' : 'The last verification: not effective'}</p>
+          <p className="font-medium">{a.status === 'CLOSED' ? t.action.effective : t.action.notEffective}</p>
           <p className="max-w-prose break-words whitespace-pre-line">{a.verificationNote}</p>
         </div>
       )}
-      {waiting && !can.decide && <p className="text-muted">An engineer or a manager verifies the result.</p>}
-      {waiting && can.decide && a.ownerId === me.id && (
-        <p className="text-muted">You own this action, so someone else has to verify it.</p>
-      )}
+      {waiting && !can.decide && <p className="text-muted">{t.action.whoVerifies}</p>}
+      {waiting && can.decide && a.ownerId === me.id && <p className="text-muted">{t.action.own}</p>}
       {waiting && can.decide && a.ownerId !== me.id && (
         <Form
-          submit={effective ? 'Close corrective action' : 'Continue the work'}
-          done={effective ? 'Corrective action closed' : 'Sent back for more work'}
+          submit={effective ? t.action.close : t.action.continue}
+          done={effective ? t.action.closed : t.action.continued}
           onSubmit={async (values) => {
             await data(
               api.POST('/api/corrective-actions/{id}/verification', {
@@ -272,7 +265,7 @@ function Verification({ a }: { a: Action }) {
           }}
         >
           <fieldset>
-            <legend className="mb-1 font-medium">Did the tasks solve the problem?</legend>
+            <legend className="mb-1 font-medium">{t.action.solved}</legend>
             <label className="flex min-h-10 items-center gap-3">
               <input
                 type="radio"
@@ -281,7 +274,7 @@ function Verification({ a }: { a: Action }) {
                 checked={effective}
                 onChange={() => setEffective(true)}
               />
-              Yes, the defect did not come back
+              {t.action.solvedYes}
             </label>
             <label className="flex min-h-10 items-center gap-3">
               <input
@@ -291,10 +284,10 @@ function Verification({ a }: { a: Action }) {
                 checked={!effective}
                 onChange={() => setEffective(false)}
               />
-              No, more has to be done
+              {t.action.solvedNo}
             </label>
           </fieldset>
-          <TextArea label="How do you know?" name="note" />
+          <TextArea label={t.action.howKnown} name="note" />
         </Form>
       )}
     </Panel>
@@ -310,22 +303,23 @@ function Linked({ actionId }: { actionId: string }) {
       ),
   })
   return (
-    <Panel title="Nonconformities behind it">
+    <Panel title={t.action.behind}>
       <Loaded query={linked}>
         {(items) =>
           items.length === 0 ? (
             <Empty>
-              None. Choose one of the <TextLink to="/nonconformities">nonconformities</TextLink> and link it on its
-              page.
+              {t.action.noneBehind((text) => (
+                <TextLink to="/nonconformities">{text}</TextLink>
+              ))}
             </Empty>
           ) : (
             <DataTable
-              caption="Linked nonconformities"
+              caption={t.action.linked}
               rows={items}
               rowKey={(n) => n.id}
               columns={[
                 {
-                  name: 'Number',
+                  name: t.common.number,
                   oneLine: true,
                   cell: (n) => (
                     <TextLink row to={`/nonconformities/${n.id}`}>
@@ -333,9 +327,13 @@ function Linked({ actionId }: { actionId: string }) {
                     </TextLink>
                   ),
                 },
-                { name: 'Lot', oneLine: true, cell: (n) => <TextLink to={`/lots/${n.lotId}`}>{n.lotNumber}</TextLink> },
-                { name: 'Defect', cell: (n) => n.defectTypeName },
-                { name: 'Status', cell: (n) => <NonconformityTag status={n.status} /> },
+                {
+                  name: t.common.lot,
+                  oneLine: true,
+                  cell: (n) => <TextLink to={`/lots/${n.lotId}`}>{n.lotNumber}</TextLink>,
+                },
+                { name: t.common.defect, cell: (n) => n.defectTypeName },
+                { name: t.common.status, cell: (n) => <NonconformityTag status={n.status} /> },
               ]}
             />
           )

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { t } from '../language'
 import { Icon } from './icons'
 
 const Notify = createContext<(text: string) => void>(() => {})
@@ -18,7 +19,7 @@ export function Notices({ children }: { children: ReactNode }) {
       {children}
       <div
         role="status"
-        aria-label="Notice"
+        aria-label={t.layout.notice}
         className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex justify-center"
       >
         {notice && (

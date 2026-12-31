@@ -2,7 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, data } from '../api/client'
 import { formatDate } from '../format'
-import { lotStatuses, type LotStatus } from '../labels'
+import type { LotStatus } from '../labels'
+import { t } from '../language'
 import { buttonClass, Select } from '../ui/form'
 import {
   DataTable,
@@ -36,42 +37,42 @@ export function LotsPage() {
   })
   return (
     <>
-      <PageTitle title="Lots">
+      <PageTitle title={t.app.lots}>
         <Link to="/lots/new" className={buttonClass()}>
-          New lot
+          {t.home.newLot}
         </Link>
       </PageTitle>
       <FilterBar>
-        <Search filters={filters} placeholder="Lot number or product" />
+        <Search filters={filters} placeholder={t.lots.search} />
         <Select
-          label="Product"
+          label={t.common.product}
           name="product"
           value={filters.get('product')}
           onChange={(e) => filters.set('product', e.target.value)}
         >
-          <option value="">All</option>
+          <option value="">{t.common.all}</option>
           {products.data?.map((p) => (
             <option key={p.id} value={p.id}>
               {p.code} {p.name}
             </option>
           ))}
         </Select>
-        <StatusFilter filters={filters} labels={lotStatuses} />
+        <StatusFilter filters={filters} labels={t.lotStatuses} />
       </FilterBar>
       <Panel>
         <Loaded query={lots}>
           {(page) => (
             <>
               {page.items.length === 0 ? (
-                <NoMatch filters={filters}>No lots yet. Record the first one with “New lot”.</NoMatch>
+                <NoMatch filters={filters}>{t.lots.none}</NoMatch>
               ) : (
                 <DataTable
-                  caption="Lots"
+                  caption={t.app.lots}
                   rows={page.items}
                   rowKey={(lot) => lot.id}
                   columns={[
                     {
-                      name: 'Lot',
+                      name: t.common.lot,
                       oneLine: true,
                       cell: (lot) => (
                         <TextLink row to={`/lots/${lot.id}`}>
@@ -79,10 +80,10 @@ export function LotsPage() {
                         </TextLink>
                       ),
                     },
-                    { name: 'Product', cell: (lot) => `${lot.productCode} ${lot.productName}` },
-                    { name: 'Produced', oneLine: true, cell: (lot) => formatDate(lot.producedOn) },
-                    { name: 'Quantity', number: true, cell: (lot) => lot.quantity },
-                    { name: 'Status', cell: (lot) => <LotTag status={lot.status} /> },
+                    { name: t.common.product, cell: (lot) => `${lot.productCode} ${lot.productName}` },
+                    { name: t.common.produced, oneLine: true, cell: (lot) => formatDate(lot.producedOn) },
+                    { name: t.common.quantity, number: true, cell: (lot) => lot.quantity },
+                    { name: t.common.status, cell: (lot) => <LotTag status={lot.status} /> },
                   ]}
                 />
               )}

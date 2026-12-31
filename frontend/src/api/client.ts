@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch'
+import { t } from '../language'
 import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
@@ -47,16 +48,11 @@ export async function data<T>(answer: Promise<Answer<T>>): Promise<T> {
   try {
     result = await answer
   } catch {
-    throw new ApiError(0, 'offline', 'The server cannot be reached. Check the connection and try again.')
+    throw new ApiError(0, 'offline', t.app.offline)
   }
   if (result.response.ok) return result.data as T
   const problem = (result.error ?? {}) as { code?: string; detail?: string; errors?: FieldError[] }
-  throw new ApiError(
-    result.response.status,
-    problem.code ?? 'unknown',
-    problem.detail ?? 'The server could not do this. Try again later.',
-    problem.errors,
-  )
+  throw new ApiError(result.response.status, problem.code ?? 'unknown', problem.detail ?? t.app.failed, problem.errors)
 }
 
 /** All pages of a list that belongs to one record. Such lists are short, and a part of them would mislead. */

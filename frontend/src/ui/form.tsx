@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ApiError, type FieldError } from '../api/client'
+import { fromServer, t } from '../language'
 import { Icon } from './icons'
 import { useNotify } from './notice'
 
@@ -43,7 +44,8 @@ const Errors = createContext<ApiError | null>(null)
 
 /** The last part of a path counts: "report.description" belongs to the field "description". */
 function useFieldError(name: string) {
-  return useContext(Errors)?.fields.find((e) => e.field === name || e.field.endsWith(`.${name}`))?.message
+  const error = useContext(Errors)?.fields.find((e) => e.field === name || e.field.endsWith(`.${name}`))
+  return error && fromServer(error.message)
 }
 
 const control =
@@ -119,7 +121,7 @@ export function Select({ label, hint, name, children, ...props }: FieldProps & C
           >
             {open && (
               <option value="" disabled hidden>
-                Choose
+                {t.common.choose}
               </option>
             )}
             {children}
@@ -144,7 +146,7 @@ export function mistake(field: string, message: string) {
   return corrections([{ field, message }])
 }
 
-const corrections = (fields: FieldError[]) => new ApiError(400, 'invalid', 'Some fields need to be corrected.', fields)
+const corrections = (fields: FieldError[]) => new ApiError(400, 'invalid', t.form.toCorrect, fields)
 
 /** The values of a form by name. */
 export class Values {
@@ -161,7 +163,7 @@ export class Values {
 
   /** Something from a list. */
   choice(name: string) {
-    return this.text(name) || this.missing(name, 'Choose one from the list.')
+    return this.text(name) || this.missing(name, t.form.chooseOne)
   }
 
   /**
@@ -173,13 +175,13 @@ export class Values {
     if (/^\d{1,9}$/.test(text)) return Number(text)
     this.mistakes.push({
       field: name,
-      message: /^\d+$/.test(text) ? 'This number is too large.' : 'Enter a whole number, such as 250.',
+      message: /^\d+$/.test(text) ? t.form.tooLarge : t.form.wholeNumber,
     })
     return 0
   }
 
   date(name: string) {
-    return this.text(name) || this.missing(name, 'Enter a day.')
+    return this.text(name) || this.missing(name, t.form.enterDay)
   }
 
   /** Becomes null, which the server never accepts here, so it still names all other mistakes (see `number`). */
@@ -262,7 +264,7 @@ interface FormProps {
   cancel?: string
 }
 
-export function Form({ onSubmit, submit, done, look, children, onCancel, cancel = 'Back' }: FormProps) {
+export function Form({ onSubmit, submit, done, look, children, onCancel, cancel = t.common.back }: FormProps) {
   const { error, pending, run } = useSubmit()
   const notify = useNotify()
   const client = useQueryClient()
@@ -300,7 +302,7 @@ export function Form({ onSubmit, submit, done, look, children, onCancel, cancel 
           <div>
             {/* In a form with old values they are replaced. In any other form, what was typed stays. */}
             <Button look="secondary" onClick={() => void (loadAgain ?? (() => client.invalidateQueries()))()}>
-              Load it again
+              {t.form.loadAgain}
             </Button>
           </div>
         )}
@@ -323,7 +325,7 @@ export function ErrorMessage({ error }: { error: Error | null }) {
   if (!error) return null
   return (
     <p role="alert" className="rounded-xl bg-stop-wash px-4 py-3 font-medium text-stop">
-      {error.message}
+      {fromServer(error.message)}
     </p>
   )
 }

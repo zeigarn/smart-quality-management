@@ -1,4 +1,5 @@
 import { api, data } from '../api/client'
+import { t } from '../language'
 import { useCan } from '../session'
 import { Items } from '../ui/Items'
 import { Loaded, TextLink } from '../ui/layout'
@@ -12,8 +13,8 @@ export function ProductsPage() {
     <Loaded query={products}>
       {(items) => (
         <Items
-          title="Products and plans"
-          singular="product"
+          title={t.app.products}
+          words={t.items.product}
           items={items}
           canEdit={can.decide}
           codeCell={(p) => (

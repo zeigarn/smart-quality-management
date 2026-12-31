@@ -189,4 +189,6 @@ Three rules protect what a person has typed:
 - Two people can measure the same lot. If the other one has saved first, saving is refused until their values are loaded. Each unsaved value is kept with the saved value it started from and its version, also in the draft that survives leaving the page. So a three-way merge is possible: a field that only one of them has changed gets that value, and for a field that both have changed the page shows both values and waits for a decision. See [`draft.ts`](../frontend/src/pages/draft.ts).
 - When a session ends, the sign-in form opens above the page, so nothing on it is lost.
 
+All words are in [`src/language`](../frontend/src/language), in English and Turkish. The server speaks only English; its sentences are translated where they are shown, and an unknown one stays English.
+
 The pages hide what a role cannot do. That is only a convenience: the server checks every request itself.

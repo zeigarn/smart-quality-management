@@ -1,3 +1,4 @@
+import { t } from '../language'
 import { usePeople } from '../pages/queries'
 import { useMe } from '../session'
 import { Input, Select } from './form'
@@ -8,17 +9,13 @@ export function ActionFields() {
   const people = usePeople()
   return (
     <>
-      <Input label="Title" name="title" hint="What should not happen again?" />
+      <Input label={t.common.title} name="title" hint={t.actions.titleHint} />
       <Select
-        label="Owner"
+        label={t.common.owner}
         name="ownerId"
         key={people.isSuccess ? 'ready' : 'loading'}
         defaultValue={me.id}
-        hint={
-          people.isError
-            ? 'The list could not be loaded. Close this and try again.'
-            : 'Someone else verifies the result.'
-        }
+        hint={people.isError ? t.common.listFailed : t.actions.ownerHint}
       >
         {people.data
           ?.filter((p) => p.role !== 'OPERATOR')

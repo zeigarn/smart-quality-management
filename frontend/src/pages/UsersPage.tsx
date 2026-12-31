@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, data, type Role, type Schemas } from '../api/client'
-import { roles } from '../labels'
+import { t } from '../language'
 import { useMe } from '../session'
 import { Button, Form, Input, Opened, options, Select } from '../ui/form'
 import { DataTable, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
@@ -26,23 +26,23 @@ export function UsersPage() {
 
   return (
     <>
-      <PageTitle title="Accounts">
-        <Button onClick={() => setEditing('new')}>New account</Button>
+      <PageTitle title={t.app.accounts}>
+        <Button onClick={() => setEditing('new')}>{t.users.new}</Button>
       </PageTitle>
       {issued && (
-        <Sheet title="Temporary password">
-          <p>For {issued.user.fullName}. It is shown only now:</p>
+        <Sheet title={t.users.temporary}>
+          <p>{t.users.shownOnce(issued.user.fullName)}</p>
           <p className="my-4 rounded-xl bg-wash px-4 py-3 text-center text-2xl font-semibold tracking-wide select-all">
             {issued.temporaryPassword}
           </p>
-          <p className="mb-5 text-muted">Tell it to the person directly. It has to be replaced at the first sign-in.</p>
-          <Button onClick={() => setIssued(null)}>Done</Button>
+          <p className="mb-5 text-muted">{t.users.tell}</p>
+          <Button onClick={() => setIssued(null)}>{t.users.done}</Button>
         </Sheet>
       )}
       {editing === 'new' && (
-        <Sheet title="New account" onClose={() => setEditing(null)}>
+        <Sheet title={t.users.new} onClose={() => setEditing(null)}>
           <Form
-            submit="Create account"
+            submit={t.users.create}
             onSubmit={async (values) => {
               const body = {
                 email: values.text('email'),
@@ -52,16 +52,16 @@ export function UsersPage() {
               await show(await data(api.POST('/api/users', { body })))
             }}
           >
-            <Input label="E-mail address" name="email" type="email" autoComplete="off" />
-            <Input label="Full name" name="fullName" autoComplete="off" />
-            <Select label="Role" name="role">
-              {options(roles)}
+            <Input label={t.signIn.email} name="email" type="email" autoComplete="off" />
+            <Input label={t.users.fullName} name="fullName" autoComplete="off" />
+            <Select label={t.users.role} name="role">
+              {options(t.roles)}
             </Select>
           </Form>
         </Sheet>
       )}
       {edited && (
-        <Sheet key={edited.id} title={`Change ${edited.fullName}`} onClose={() => setEditing(null)}>
+        <Sheet key={edited.id} title={t.common.changeNamed(edited.fullName)} onClose={() => setEditing(null)}>
           <Opened record={edited}>
             {(user) => <EditUser user={user} onClose={() => setEditing(null)} onPassword={show} />}
           </Opened>
@@ -71,25 +71,28 @@ export function UsersPage() {
         <Loaded query={users}>
           {(items) => (
             <DataTable
-              caption="Accounts"
+              caption={t.app.accounts}
               rows={items}
               rowKey={(u) => u.id}
               columns={[
-                { name: 'Name', cell: (u) => u.fullName },
-                { name: 'E-mail address', cell: (u) => u.email },
-                { name: 'Role', cell: (u) => roles[u.role] },
-                { name: 'Account', cell: (u) => (u.active ? 'Active' : <span className="text-muted">Closed</span>) },
+                { name: t.common.name, cell: (u) => u.fullName },
+                { name: t.signIn.email, cell: (u) => u.email },
+                { name: t.users.role, cell: (u) => t.roles[u.role] },
                 {
-                  name: 'Change',
+                  name: t.users.account,
+                  cell: (u) => (u.active ? t.users.active : <span className="text-muted">{t.users.closed}</span>),
+                },
+                {
+                  name: t.common.change,
                   action: true,
                   cell: (u) => (
                     <Button
                       look="secondary"
                       className="min-h-9!"
-                      aria-label={`Change ${u.fullName}`}
+                      aria-label={t.common.changeNamed(u.fullName)}
                       onClick={() => setEditing(u.id)}
                     >
-                      Change
+                      {t.common.change}
                     </Button>
                   ),
                 },
@@ -117,8 +120,8 @@ function EditUser({
   return (
     <>
       <Form
-        submit="Save"
-        done="Changes saved"
+        submit={t.common.save}
+        done={t.common.changesSaved}
         onSubmit={async (values) => {
           const body = {
             fullName: values.text('fullName'),
@@ -131,24 +134,26 @@ function EditUser({
           await refresh()
         }}
       >
-        <Input label="Full name" name="fullName" defaultValue={user.fullName} />
-        <Select label="Role" name="role" defaultValue={user.role}>
-          {options(roles)}
+        <Input label={t.users.fullName} name="fullName" defaultValue={user.fullName} />
+        <Select label={t.users.role} name="role" defaultValue={user.role}>
+          {options(t.roles)}
         </Select>
         <label className="flex min-h-9 items-center gap-3">
           <input type="checkbox" name="active" defaultChecked={user.active} className="size-5 shrink-0" />
-          Active. A closed account is signed out at once.
+          {t.users.activeHint}
         </label>
       </Form>
       <div className="mt-7 border-t border-line pt-6">
-        <h3 className="mb-2 font-semibold">Forgotten password</h3>
+        <h3 className="mb-2 font-semibold">{t.users.forgotten}</h3>
         {user.id === me.id ? (
           <p>
-            Your own password is on the page <TextLink to="/account">Password</TextLink>.
+            {t.users.own((text) => (
+              <TextLink to="/account">{text}</TextLink>
+            ))}
           </p>
         ) : (
           <Form
-            submit="Give a new temporary password"
+            submit={t.users.giveNew}
             look="secondary"
             onSubmit={async () =>
               onPassword(
@@ -156,7 +161,7 @@ function EditUser({
               )
             }
           >
-            <p>The old password stops working, and the person is signed out everywhere.</p>
+            <p>{t.users.giveNewText}</p>
           </Form>
         )}
       </div>

@@ -37,6 +37,7 @@ cd frontend && npx playwright install chromium && npm run e2e
 - **the API:** run `UPDATE_CONTRACT=true ./mvnw verify` in `backend`, then `npm run api` in `frontend`, and commit both results. Add a new endpoint to `AccessMatrixIT`.
 - **the database:** add a new file in `backend/src/main/resources/db/migration`. Never edit one that has been released.
 - **a rule about releasing a lot:** lock the lot first, see [decision 5](docs/decisions/0005-lock-the-lot.md), and add a test with two requests at the same time.
+- **a text on a page:** it is in `frontend/src/language/en.tsx` and `tr.tsx`; a missing Turkish one is a type error. A sentence of the server also needs its Turkish one in `server.ts` beside them, a sample text in `demo/turkish.mjs`.
 - **something that would surprise the next reader:** write a [decision record](docs/decisions/README.md).
 
 Every change needs a test that fails without it.

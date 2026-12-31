@@ -1,4 +1,5 @@
 import { api, data } from '../api/client'
+import { t } from '../language'
 import { Items } from '../ui/Items'
 import { Loaded } from '../ui/layout'
 import { useDefectTypes, useRefresh } from './queries'
@@ -10,8 +11,8 @@ export function DefectTypesPage() {
     <Loaded query={types}>
       {(items) => (
         <Items
-          title="Defect types"
-          singular="defect type"
+          title={t.app.defectTypes}
+          words={t.items.defectType}
           items={items}
           canEdit
           onCreate={async (body) => {

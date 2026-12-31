@@ -2,6 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { formatTime } from '../format'
+import { t } from '../language'
 import { Button, ErrorMessage } from './form'
 import { Icon } from './icons'
 
@@ -69,7 +70,7 @@ export function Panel({
 /** When something was done, and below it by whom. In one line the two would break at any place. */
 export const Signed = ({ at, by }: { at: string; by: string | null }) => (
   <>
-    {formatTime(at)} <span className="block font-normal text-muted">by {by}</span>
+    {formatTime(at)} <span className="block font-normal text-muted">{t.layout.by(by)}</span>
   </>
 )
 
@@ -118,13 +119,13 @@ export function Loaded<T>({ query, children }: { query: UseQueryResult<T, Error>
       <div className="grid justify-items-start gap-3">
         <ErrorMessage error={query.error} />
         <Button look="secondary" onClick={() => void query.refetch()}>
-          Try again
+          {t.layout.tryAgain}
         </Button>
       </div>
     )
   return (
     <p role="status" className="py-5 text-muted">
-      Loading…
+      {t.layout.loading}
     </p>
   )
 }
@@ -252,9 +253,9 @@ export function NoMatch({ filters, children }: { filters: Filters; children: Rea
   if (!filters.active) return <Empty>{children}</Empty>
   return (
     <div className="grid justify-items-start gap-3">
-      <Empty>Nothing matches these filters.</Empty>
+      <Empty>{t.layout.noMatch}</Empty>
       <Button look="secondary" onClick={filters.clear}>
-        Clear the filters
+        {t.layout.clear}
       </Button>
     </div>
   )
@@ -274,7 +275,7 @@ export function Search({ filters, placeholder }: { filters: Filters; placeholder
   return (
     <div className="col-span-2">
       <label htmlFor={id} className="mb-1.5 block font-medium">
-        Search
+        {t.layout.search}
       </label>
       <div className="relative">
         <Icon name="search" className="pointer-events-none absolute top-3.5 left-3.5 size-5 text-muted" />
@@ -297,9 +298,9 @@ export function StatusFilter({ filters, labels }: { filters: Filters; labels: Re
   const value = filters.get('status')
   return (
     <fieldset className="col-span-full min-w-0">
-      <legend className="sr-only">Status</legend>
+      <legend className="sr-only">{t.common.status}</legend>
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-1 sm:flex-wrap sm:px-1">
-        {Object.entries({ '': 'All', ...labels }).map(([status, label]) => (
+        {Object.entries({ '': t.common.all, ...labels }).map(([status, label]) => (
           <label
             key={status}
             className={`relative inline-flex min-h-11 shrink-0 items-center rounded-xl px-3.5 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
@@ -335,19 +336,22 @@ export function Pages({
   const last = Math.max(0, Math.ceil(total / size) - 1)
   if (total === 0 && page === 0) return null
   return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+    <nav
+      aria-label={t.layout.pages}
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
+    >
       <p className="text-muted tabular-nums">
         {page > last
-          ? `Nothing is left on this page. ${total} in all`
-          : `${page * size + 1} to ${Math.min(total, (page + 1) * size)} of ${total}`}
+          ? t.layout.nothingLeft(total)
+          : t.layout.range(page * size + 1, Math.min(total, (page + 1) * size), total)}
       </p>
       {(last > 0 || page > 0) && (
         <div className="flex gap-2">
           <Button look="secondary" disabled={page === 0} onClick={() => onChange(Math.min(page - 1, last))}>
-            Newer
+            {t.layout.newer}
           </Button>
           <Button look="secondary" disabled={page >= last} onClick={() => onChange(page + 1)}>
-            Older
+            {t.layout.older}
           </Button>
         </div>
       )}

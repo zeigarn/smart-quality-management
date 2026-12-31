@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { api, ApiError, data, everything, type Schemas } from '../api/client'
 import { formatTime } from '../format'
-import { caNumber, dispositions, ncNumber, type Disposition } from '../labels'
+import { caNumber, ncNumber, type Disposition } from '../labels'
+import { t } from '../language'
 import { useCan, useMe } from '../session'
 import { ActionFields } from '../ui/ActionFields'
 import { Button, ErrorMessage, Form, Input, options, Select, TextArea, useSubmit } from '../ui/form'
@@ -28,28 +29,28 @@ export function NonconformityPage() {
         <>
           <PageTitle
             title={`${ncNumber(n.number)} ${n.defectTypeName}`}
-            above={<BackLink to={`/lots/${n.lotId}`}>Lot {n.lotNumber}</BackLink>}
+            above={<BackLink to={`/lots/${n.lotId}`}>{t.common.lotNamed(n.lotNumber)}</BackLink>}
           >
             <NonconformityTag status={n.status} large />
           </PageTitle>
           <div className="grid items-start gap-9 lg:grid-cols-[5fr_7fr] lg:gap-x-12">
-            <Panel title="What was found" plain>
+            <Panel title={t.nonconformity.found} plain>
               <p className="mb-5 max-w-prose text-base break-words whitespace-pre-line">{n.description}</p>
               <Facts
                 items={[
-                  ['Product', `${n.productCode} ${n.productName}`],
-                  ['Severity', <SeverityText severity={n.severity} />],
-                  ['Parts affected', n.quantityAffected],
-                  ['Parts removed from the lot', n.quantityRemoved],
+                  [t.common.product, `${n.productCode} ${n.productName}`],
+                  [t.common.severity, <SeverityText severity={n.severity} />],
+                  [t.report.affected, n.quantityAffected],
+                  [t.nonconformity.removed, n.quantityRemoved],
                   [
-                    'Found by',
+                    t.nonconformity.foundBy,
                     n.inspectionId ? (
-                      <TextLink to={`/inspections/${n.inspectionId}`}>Inspection</TextLink>
+                      <TextLink to={`/inspections/${n.inspectionId}`}>{t.nonconformity.inspection}</TextLink>
                     ) : (
-                      'Report by hand'
+                      t.nonconformity.byHand
                     ),
                   ],
-                  ['Reported', <Signed at={n.reportedAt} by={n.reportedByName} />],
+                  [t.nonconformities.reported, <Signed at={n.reportedAt} by={n.reportedByName} />],
                 ]}
               />
             </Panel>
@@ -68,19 +69,19 @@ export function NonconformityPage() {
 
 function Decision({ n }: { n: Nonconformity }) {
   return (
-    <Panel title="Decision" face>
+    <Panel title={t.nonconformity.decision} face>
       <div className="grid gap-5">
         {n.disposition && (
           <>
             <div>
               <p className="text-[1.75rem] leading-tight font-medium [font-stretch:87%]">
-                {dispositions[n.disposition]}
+                {t.dispositions[n.disposition]}
               </p>
               <p className="mt-2 max-w-prose text-base break-words whitespace-pre-line">{n.dispositionReason}</p>
             </div>
             <div className="text-muted">
-              {n.decidedAt && <Done what="Decided" at={n.decidedAt} by={n.decidedByName} />}
-              {n.approvedAt && <Done what="Approved" at={n.approvedAt} by={n.approvedByName} />}
+              {n.decidedAt && <Done what="decided" at={n.decidedAt} by={n.decidedByName} />}
+              {n.approvedAt && <Done what="approved" at={n.approvedAt} by={n.approvedByName} />}
             </div>
           </>
         )}
@@ -88,7 +89,7 @@ function Decision({ n }: { n: Nonconformity }) {
           <div className={n.disposition ? 'border-t border-line pt-4' : ''}>
             <p className="max-w-prose text-base break-words whitespace-pre-line">{n.closingNote}</p>
             <div className="mt-2 text-muted">
-              <Done what={n.status === 'CANCELLED' ? 'Cancelled' : 'Closed'} at={n.closedAt} by={n.closedByName} />
+              <Done what={n.status === 'CANCELLED' ? 'cancelled' : 'closed'} at={n.closedAt} by={n.closedByName} />
             </div>
           </div>
         )}
@@ -98,11 +99,15 @@ function Decision({ n }: { n: Nonconformity }) {
   )
 }
 
-const Done = ({ what, at, by }: { what: string; at: string; by: string | null }) => (
-  <p>
-    {what} by <span className="font-medium text-ink">{by}</span>, {formatTime(at)}
-  </p>
-)
+const Done = ({
+  what,
+  at,
+  by,
+}: {
+  what: Parameters<typeof t.nonconformity.done>[0]
+  at: string
+  by: string | null
+}) => <p>{t.nonconformity.done(what, <span className="font-medium text-ink">{by}</span>, formatTime(at))}</p>
 
 /** The one thing that can be done now, or who has to do it. */
 function NextStep({ n }: { n: Nonconformity }) {
@@ -114,12 +119,12 @@ function NextStep({ n }: { n: Nonconformity }) {
   const version = n.version
 
   if (n.status === 'OPEN') {
-    if (!can.decide) return <Info>An engineer or a manager decides what happens to the parts.</Info>
+    if (!can.decide) return <Info>{t.nonconformity.whoDecides}</Info>
     return (
       <>
         <Form
-          submit="Save decision"
-          done="Decision saved"
+          submit={t.nonconformity.save}
+          done={t.nonconformity.saved}
           onSubmit={async (values) => {
             const body = {
               disposition: values.choice('disposition') as Disposition,
@@ -130,27 +135,23 @@ function NextStep({ n }: { n: Nonconformity }) {
             await refresh()
           }}
         >
-          <Select
-            label="What happens to the parts?"
-            name="disposition"
-            hint="“Use as is” needs the approval of another person."
-          >
-            {options(dispositions)}
+          <Select label={t.nonconformity.what} name="disposition" hint={t.nonconformity.whatHint}>
+            {options(t.dispositions)}
           </Select>
-          <TextArea label="Reason" name="reason" />
+          <TextArea label={t.common.reason} name="reason" />
         </Form>
         {!n.inspectionId && (can.approve || n.reportedBy === me.id) && (
           <div>
             <Button look="secondary" onClick={() => setOther(true)}>
-              Reported by mistake
+              {t.nonconformity.mistake}
             </Button>
           </div>
         )}
         {other && (
-          <Sheet title="Cancel this nonconformity" onClose={() => setOther(false)}>
+          <Sheet title={t.nonconformity.cancelTitle} onClose={() => setOther(false)}>
             <Form
-              submit="Cancel nonconformity"
-              done="Nonconformity cancelled"
+              submit={t.nonconformity.cancel}
+              done={t.nonconformity.cancelled}
               look="danger"
               onSubmit={async (values) => {
                 const body = { note: values.text('note'), version }
@@ -158,7 +159,7 @@ function NextStep({ n }: { n: Nonconformity }) {
                 await refresh()
               }}
             >
-              <TextArea label="Why was the report a mistake?" name="note" />
+              <TextArea label={t.nonconformity.whyMistake} name="note" />
             </Form>
           </Sheet>
         )}
@@ -167,7 +168,7 @@ function NextStep({ n }: { n: Nonconformity }) {
   }
 
   if (n.status === 'AWAITING_APPROVAL') {
-    if (!can.approve) return <Info>A manager has to approve this decision.</Info>
+    if (!can.approve) return <Info>{t.nonconformity.whoApproves}</Info>
     const own = n.decidedBy === me.id
     const answer = async (approved: boolean, note: string | null) => {
       await data(api.POST('/api/nonconformities/{id}/approval', { params, body: { approved, note, version } }))
@@ -176,39 +177,40 @@ function NextStep({ n }: { n: Nonconformity }) {
     return (
       <>
         {own ? (
-          <Info>You made this decision, so another manager has to approve it.</Info>
+          <Info>{t.nonconformity.ownDecision}</Info>
         ) : (
           <Form
-            submit="Approve"
-            done="Decision approved"
+            submit={t.nonconformity.approve}
+            done={t.nonconformity.approved}
             onSubmit={() => answer(true, null)}
             onCancel={() => setOther(true)}
-            cancel="Do not approve"
+            cancel={t.nonconformity.refuse}
           >
-            <p className="border-t border-line pt-4 text-base">
-              With your approval the defective parts may be used as they are.
-            </p>
+            <p className="border-t border-line pt-4 text-base">{t.nonconformity.approval}</p>
           </Form>
         )}
         {own && (
           <div>
             <Button look="secondary" onClick={() => setOther(true)}>
-              Withdraw the decision
+              {t.nonconformity.withdrawDecision}
             </Button>
           </div>
         )}
         {other && (
-          <Sheet title={own ? 'Withdraw the decision' : 'Do not approve'} onClose={() => setOther(false)}>
+          <Sheet
+            title={own ? t.nonconformity.withdrawDecision : t.nonconformity.refuse}
+            onClose={() => setOther(false)}
+          >
             <Form
-              submit={own ? 'Withdraw' : 'Do not approve'}
-              done={own ? 'Decision withdrawn' : 'Decision not approved'}
+              submit={own ? t.nonconformity.withdraw : t.nonconformity.refuse}
+              done={own ? t.nonconformity.withdrawn : t.nonconformity.refused}
               look="danger"
               onSubmit={(values) => answer(false, values.text('note'))}
             >
               <TextArea
-                label={own ? 'Why?' : 'Why not?'}
+                label={own ? t.nonconformity.why : t.nonconformity.whyNot}
                 name="note"
-                hint="The nonconformity then needs a new decision."
+                hint={t.nonconformity.newDecision}
               />
             </Form>
           </Sheet>
@@ -218,12 +220,12 @@ function NextStep({ n }: { n: Nonconformity }) {
   }
 
   if (n.status === 'IN_PROGRESS') {
-    if (!can.decide) return <Info>An engineer or a manager closes this when the decision is carried out.</Info>
+    if (!can.decide) return <Info>{t.nonconformity.whoCloses}</Info>
     const overlaps = (n.disposition === 'SCRAP' || n.disposition === 'RETURN') && n.removedByOthers > 0
     return (
       <Form
-        submit="Close nonconformity"
-        done="Nonconformity closed"
+        submit={t.nonconformity.close}
+        done={t.nonconformity.closed}
         onSubmit={async (values) => {
           const alreadyRemoved = overlaps ? values.number('alreadyRemoved') : null
           const body = { note: values.text('note'), alreadyRemoved, version }
@@ -239,21 +241,21 @@ function NextStep({ n }: { n: Nonconformity }) {
       >
         {overlaps && (
           <Input
-            label={`How many of these ${n.quantityAffected} parts were already gone?`}
+            label={t.nonconformity.alreadyGone(n.quantityAffected)}
             name="alreadyRemoved"
             inputMode="numeric"
             autoComplete="off"
-            hint={`${n.removedByOthers} parts of this lot were scrapped or returned for another reason. A part with two defects leaves the lot only once.`}
+            hint={t.nonconformity.alreadyGoneHint(n.removedByOthers)}
           />
         )}
         <TextArea
-          label="What was done?"
+          label={t.nonconformity.whatDone}
           name="note"
           hint={
             n.disposition === 'REWORK'
-              ? 'Close this after the rework. Then the lot has to be inspected again.'
+              ? t.nonconformity.afterRework
               : n.disposition === 'USE_AS_IS'
-                ? 'Such as where the use as is was written down. After this the lot can be released.'
+                ? t.nonconformity.afterUse
                 : undefined
           }
         />
@@ -289,7 +291,7 @@ function CorrectiveAction({ n }: { n: Nonconformity }) {
 
   const editable = can.decide && n.status !== 'CANCELLED'
   return (
-    <Panel title="Corrective action" plain>
+    <Panel title={t.nonconformity.action} plain>
       {n.correctiveActionId && n.correctiveActionNumber ? (
         <>
           <p>
@@ -302,22 +304,22 @@ function CorrectiveAction({ n }: { n: Nonconformity }) {
               look="secondary"
               className="mt-4"
               disabled={pending}
-              onClick={() => void run(() => link(null)).then((worked) => worked && notify('Link removed'))}
+              onClick={() => void run(() => link(null)).then((worked) => worked && notify(t.nonconformity.unlinked))}
             >
-              Remove the link
+              {t.nonconformity.unlink}
             </Button>
           )}
         </>
       ) : (
         <>
-          <p className="text-muted">If this defect keeps coming back, find its cause with a corrective action.</p>
+          <p className="text-muted">{t.nonconformity.actionText}</p>
           {editable && (
             <div className="mt-4 flex flex-wrap gap-2.5">
               <Button look="secondary" onClick={() => setMode('open')}>
-                Open a corrective action
+                {t.nonconformity.openAction}
               </Button>
               <Button look="secondary" onClick={() => setMode('link')}>
-                Link to an existing one
+                {t.nonconformity.linkExisting}
               </Button>
             </div>
           )}
@@ -329,10 +331,10 @@ function CorrectiveAction({ n }: { n: Nonconformity }) {
         </div>
       )}
       {mode === 'open' && (
-        <Sheet title="New corrective action" onClose={close}>
+        <Sheet title={t.actions.new} onClose={close}>
           <Form
-            submit="Open corrective action"
-            done="Corrective action opened"
+            submit={t.actions.open}
+            done={t.actions.opened}
             onSubmit={async (values) => {
               const body = { title: values.text('title'), ownerId: values.choice('ownerId'), version: n.version }
               await data(api.POST('/api/nonconformities/{id}/corrective-action', { params, body }))
@@ -345,22 +347,22 @@ function CorrectiveAction({ n }: { n: Nonconformity }) {
         </Sheet>
       )}
       {mode === 'link' && (
-        <Sheet title="Link to a corrective action" onClose={close}>
+        <Sheet title={t.nonconformity.linkTitle} onClose={close}>
           <Loaded query={actions}>
             {(items) =>
               items.length === 0 ? (
-                <Empty>There is no open corrective action.</Empty>
+                <Empty>{t.nonconformity.noneOpen}</Empty>
               ) : (
                 <Form
-                  submit="Link"
-                  done="Linked"
+                  submit={t.nonconformity.link}
+                  done={t.nonconformity.linked}
                   onSubmit={async (values) => {
                     const chosen = values.choice('correctiveActionId')
                     // The server takes no action for the wish to remove the link, so an open choice is not sent.
                     if (chosen) await link(chosen)
                   }}
                 >
-                  <Select label="Open corrective action" name="correctiveActionId">
+                  <Select label={t.nonconformity.openOne} name="correctiveActionId">
                     {items.map((a) => (
                       <option key={a.id} value={a.id}>
                         {caNumber(a.number)} {a.title}

@@ -1,23 +1,22 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, data } from '../api/client'
-import { formatDate } from '../format'
+import { formatDate, formatWeekday } from '../format'
 import { caNumber, ncNumber, type NonconformityStatus } from '../labels'
+import { t } from '../language'
 import { useCan } from '../session'
 import { buttonClass } from '../ui/form'
 import { Icon } from '../ui/icons'
 import { Empty, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
 import { Shape, tones, type Tone } from '../ui/tag'
 
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-
 export function HomePage() {
   const can = useCan()
   return (
     <>
-      <PageTitle title="Today" above={weekday.format(new Date())}>
+      <PageTitle title={t.app.today} above={formatWeekday(new Date())}>
         <Link to="/lots/new" className={buttonClass()}>
-          New lot
+          {t.home.newLot}
         </Link>
       </PageTitle>
       <div className="grid items-start gap-10 lg:grid-cols-[3fr_2fr] lg:gap-x-16">
@@ -33,8 +32,8 @@ export function HomePage() {
 
 interface Matter {
   count: number
-  one: string
-  many: string
+  /** Follows on the number. */
+  what: (count: number) => string
   to: string
   tone: Tone
   /** The records behind the number, as far as one list shows them. */
@@ -44,8 +43,8 @@ interface Matter {
 const heldLots = async () =>
   (await data(api.GET('/api/lots', { params: { query: { status: 'ON_HOLD' } } }))).items.map((l) => l.lotNumber)
 const nonconformitiesIn = (status: NonconformityStatus) => async () =>
-  (await data(api.GET('/api/nonconformities', { params: { query: { status } } }))).items.map(
-    (n) => `${ncNumber(n.number)} in lot ${n.lotNumber}`,
+  (await data(api.GET('/api/nonconformities', { params: { query: { status } } }))).items.map((n) =>
+    t.home.inLot(ncNumber(n.number), n.lotNumber),
   )
 const actionsToVerify = async () =>
   (await data(api.GET('/api/corrective-actions', { params: { query: { status: 'VERIFICATION' } } }))).items.map(
@@ -57,60 +56,54 @@ function Attention() {
   const can = useCan()
   const summary = useQuery({ queryKey: ['summary'], queryFn: () => data(api.GET('/api/reports/summary')) })
   return (
-    <Panel title="Needs attention">
+    <Panel title={t.home.attention}>
       <Loaded query={summary}>
         {(s) => {
           const matters: Matter[] = [
             {
               count: s.decisionsNeeded,
-              one: 'nonconformity needs a decision',
-              many: 'nonconformities need a decision',
+              what: t.home.decisions,
               to: '/nonconformities?status=OPEN',
               tone: 'stop',
               names: nonconformitiesIn('OPEN'),
             },
             {
               count: s.overdueTasks,
-              one: 'task is overdue',
-              many: 'tasks are overdue',
+              what: t.home.overdue,
               to: '/corrective-actions?status=NOT_CLOSED',
               tone: 'stop',
             },
             {
               count: s.awaitingApproval,
-              one: can.approve ? 'decision waits for approval' : 'decision waits for a manager',
-              many: can.approve ? 'decisions wait for approval' : 'decisions wait for a manager',
+              what: can.approve ? t.home.approvals : t.home.forManager,
               to: '/nonconformities?status=AWAITING_APPROVAL',
               tone: 'wait',
               names: nonconformitiesIn('AWAITING_APPROVAL'),
             },
             {
               count: s.lotsOnHold,
-              one: 'lot is on hold',
-              many: 'lots are on hold',
+              what: t.home.onHold,
               to: '/lots?status=ON_HOLD',
               tone: 'wait',
               names: heldLots,
             },
             {
               count: s.actionsToVerify,
-              one: 'corrective action waits for verification',
-              many: 'corrective actions wait for verification',
+              what: t.home.verifications,
               to: '/corrective-actions?status=VERIFICATION',
               tone: 'wait',
               names: actionsToVerify,
             },
             {
               count: s.beingCarriedOut,
-              one: 'decision is being carried out',
-              many: 'decisions are being carried out',
+              what: t.home.carriedOut,
               to: '/nonconformities?status=IN_PROGRESS',
               tone: 'plain',
               names: nonconformitiesIn('IN_PROGRESS'),
             },
           ]
           const waiting = matters.filter(({ count }) => count > 0)
-          if (waiting.length === 0) return <Empty>Nothing waits for you. Every decision is made and carried out.</Empty>
+          if (waiting.length === 0) return <Empty>{t.home.nothing}</Empty>
           return (
             <ul className="-mx-3 divide-y divide-line">
               {waiting.map((matter) => (
@@ -124,7 +117,7 @@ function Attention() {
   )
 }
 
-function Row({ matter: { count, one, many, to, tone, names } }: { matter: Matter }) {
+function Row({ matter: { count, what, to, tone, names } }: { matter: Matter }) {
   // The number stands without the names. If they cannot be loaded, the list behind the link has them.
   const known = useQuery({
     queryKey: ['summary', 'names', to],
@@ -139,7 +132,7 @@ function Row({ matter: { count, one, many, to, tone, names } }: { matter: Matter
             <span className={tones[tone]}>
               <Shape tone={tone} />
             </span>
-            {count === 1 ? one : many}
+            {what(count)}
           </span>
           {known.data && <span className="mt-0.5 block break-words text-muted">{firstOf(known.data, count)}</span>}
         </span>
@@ -153,17 +146,17 @@ function Row({ matter: { count, one, many, to, tone, names } }: { matter: Matter
 export function firstOf(names: string[], total: number) {
   const shown = names.slice(0, names.length > 3 || total > 3 ? 2 : 3)
   const more = total - shown.length
-  return shown.join(', ') + (more > 0 && shown.length > 0 ? ` and ${more} more` : '')
+  return more > 0 && shown.length > 0 ? t.home.andMore(shown.join(', '), more) : shown.join(', ')
 }
 
 function MyTasks() {
   const tasks = useQuery({ queryKey: ['my-tasks'], queryFn: () => data(api.GET('/api/my-tasks')) })
   return (
-    <Panel title="My tasks" plain={tasks.data?.length === 0}>
+    <Panel title={t.home.tasks} plain={tasks.data?.length === 0}>
       <Loaded query={tasks}>
         {(items) =>
           items.length === 0 ? (
-            <Empty>You have no open tasks.</Empty>
+            <Empty>{t.home.noTasks}</Empty>
           ) : (
             <ul className="grid gap-4 py-4">
               {items.map((task) => (
@@ -171,9 +164,9 @@ function MyTasks() {
                   <TextLink to={`/corrective-actions/${task.actionId}`}>{task.description}</TextLink>
                   <p className="mt-0.5 text-sm text-muted">
                     <span className={task.overdue ? 'font-semibold text-stop' : ''}>
-                      {task.overdue ? 'Overdue since' : 'Due on'} {formatDate(task.dueOn)}
+                      {t.home.due(formatDate(task.dueOn), task.overdue)}
                     </span>
-                    , for {caNumber(task.actionNumber)} {task.actionTitle}
+                    , {t.home.forAction(`${caNumber(task.actionNumber)} ${task.actionTitle}`)}
                   </p>
                 </li>
               ))}
@@ -191,11 +184,11 @@ function Waiting() {
     queryFn: () => data(api.GET('/api/lots', { params: { query: { status: 'PENDING' } } })),
   })
   return (
-    <Panel title="Pending lots" side={<TextLink to="/lots?status=PENDING">All pending lots</TextLink>}>
+    <Panel title={t.home.pending} side={<TextLink to="/lots?status=PENDING">{t.home.allPending}</TextLink>}>
       <Loaded query={lots}>
         {(page) =>
           page.items.length === 0 ? (
-            <Empty>Every lot is released, rejected or on hold.</Empty>
+            <Empty>{t.home.noPending}</Empty>
           ) : (
             <ul className="-mx-3 divide-y divide-line">
               {page.items.slice(0, 8).map((lot) => (
@@ -208,7 +201,7 @@ function Waiting() {
                       {lot.lotNumber}
                     </TextLink>
                   </span>
-                  <span className="text-right tabular-nums">{lot.quantity} parts</span>
+                  <span className="text-right tabular-nums">{t.common.parts(lot.quantity)}</span>
                   <span className="min-w-0 text-sm break-words text-muted">
                     {lot.productCode} {lot.productName}
                   </span>

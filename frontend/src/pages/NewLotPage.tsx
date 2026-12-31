@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { api, data } from '../api/client'
 import { isoDate } from '../format'
+import { t } from '../language'
 import { Form, Input, Select } from '../ui/form'
 import { BackLink, Loaded, PageTitle, Panel } from '../ui/layout'
 import { useProducts, useRefresh } from './queries'
@@ -11,13 +12,13 @@ export function NewLotPage() {
   const refresh = useRefresh()
   return (
     <div className="max-w-xl">
-      <PageTitle title="New lot" above={<BackLink to="/lots">Lots</BackLink>} />
+      <PageTitle title={t.home.newLot} above={<BackLink to="/lots">{t.app.lots}</BackLink>} />
       <Panel face>
         <Loaded query={products}>
           {(items) => (
             <Form
-              submit="Record lot"
-              done="Lot recorded"
+              submit={t.lots.record}
+              done={t.lots.recorded}
               onSubmit={async (values) => {
                 const body = {
                   lotNumber: values.text('lotNumber'),
@@ -30,15 +31,11 @@ export function NewLotPage() {
                 await navigate(`/lots/${lot.id}`)
               }}
             >
-              <Input label="Lot number" name="lotNumber" hint="As it is written on the label." autoFocus />
+              <Input label={t.lots.number} name="lotNumber" hint={t.lots.numberHint} autoFocus />
               <Select
-                label="Product"
+                label={t.common.product}
                 name="productId"
-                hint={
-                  items.some((p) => p.active)
-                    ? undefined
-                    : 'There are no products yet. An engineer adds them on the page “Products and plans”.'
-                }
+                hint={items.some((p) => p.active) ? undefined : t.lots.noProducts}
               >
                 {items
                   .filter((p) => p.active)
@@ -48,8 +45,8 @@ export function NewLotPage() {
                     </option>
                   ))}
               </Select>
-              <Input label="Number of parts" name="quantity" inputMode="numeric" autoComplete="off" />
-              <Input label="Produced on" name="producedOn" type="date" defaultValue={isoDate(new Date())} />
+              <Input label={t.lots.parts} name="quantity" inputMode="numeric" autoComplete="off" />
+              <Input label={t.lots.producedOn} name="producedOn" type="date" defaultValue={isoDate(new Date())} />
             </Form>
           )}
         </Loaded>
