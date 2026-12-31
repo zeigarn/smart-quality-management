@@ -18,11 +18,13 @@ class MeasurementRepository {
             UUID characteristicId,
             int sampleNo,
             @Nullable BigDecimal numericValue,
+            @Nullable Integer decimals,
             @Nullable Boolean attributeOk,
             boolean conforming,
             String recordedByName) {}
 
-    record Count(long total, long nonconforming) {}
+    /** @param failedParts how many different parts did not conform, at the least */
+    record Count(long total, long nonconforming, int failedParts) {}
 
     private final JdbcClient jdbc;
     private final NamedParameterJdbcTemplate batch;
@@ -41,6 +43,7 @@ class MeasurementRepository {
                         .addValue("characteristic", value.characteristicId())
                         .addValue("sample", value.sampleNo())
                         .addValue("number", value.numericValue())
+                        .addValue("decimals", value.decimals())
                         .addValue("ok", value.attributeOk())
                         .addValue("conforming", value.conforms(plan))
                         .addValue("by", by))
@@ -56,19 +59,28 @@ class MeasurementRepository {
                 """).param("inspection", inspectionId).param("keep", keep).update();
         batch.batchUpdate("""
                 insert into measurement as m (inspection_id, plan_id, characteristic_id, sample_no,
-                                              numeric_value, attribute_ok, conforming, recorded_by)
-                values (:inspection, :plan, :characteristic, :sample, :number, cast(:ok as boolean), :conforming, :by)
+                                              numeric_value, decimals, attribute_ok, conforming, recorded_by)
+                values (:inspection, :plan, :characteristic, :sample, :number, cast(:decimals as smallint),
+                        cast(:ok as boolean), :conforming, :by)
                 on conflict (inspection_id, characteristic_id, sample_no) do update
-                  set numeric_value = excluded.numeric_value, attribute_ok = excluded.attribute_ok,
+                  set numeric_value = excluded.numeric_value, decimals = excluded.decimals,
+                      attribute_ok = excluded.attribute_ok,
                       conforming = excluded.conforming, recorded_by = excluded.recorded_by, recorded_at = now()
-                  where (m.numeric_value, m.attribute_ok) is distinct from (excluded.numeric_value, excluded.attribute_ok)
+                  where (m.numeric_value, m.decimals, m.attribute_ok)
+                    is distinct from (excluded.numeric_value, excluded.decimals, excluded.attribute_ok)
                 """, rows.toArray(MapSqlParameterSource[]::new));
     }
 
+    /**
+     * The samples of one characteristic are different parts. Sample 1 of another one may be the same part again, so the
+     * characteristic with the most failed samples counts, and not the sum.
+     */
     Count count(UUID inspectionId) {
         return jdbc.sql("""
-                select count(*) as total, count(*) filter (where not conforming) as nonconforming
-                from measurement where inspection_id = :inspection
+                select coalesce(sum(total), 0) as total, coalesce(sum(failed), 0) as nonconforming,
+                       coalesce(max(failed), 0) as failed_parts
+                from (select count(*) as total, count(*) filter (where not conforming) as failed
+                      from measurement where inspection_id = :inspection group by characteristic_id) by_characteristic
                 """)
                 .param("inspection", inspectionId)
                 .query(Count.class)

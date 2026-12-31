@@ -539,6 +539,9 @@
       },
       "InspectionView" : {
         "properties" : {
+          "everyPart" : {
+            "type" : "boolean"
+          },
           "measurements" : {
             "items" : {
               "$ref" : "#/components/schemas/MeasurementView"
@@ -552,7 +555,7 @@
             "$ref" : "#/components/schemas/InspectionSummary"
           }
         },
-        "required" : [ "measurements", "plan", "summary" ],
+        "required" : [ "everyPart", "measurements", "plan", "summary" ],
         "type" : "object"
       },
       "LinkAction" : {
@@ -643,9 +646,12 @@
           "role" : {
             "enum" : [ "OPERATOR", "ENGINEER", "MANAGER", "ADMIN" ],
             "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
           }
         },
-        "required" : [ "email", "fullName", "id", "mustChangePassword", "role" ],
+        "required" : [ "email", "fullName", "id", "mustChangePassword", "role", "timeZone" ],
         "type" : "object"
       },
       "MeasurementInput" : {
@@ -657,6 +663,12 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "decimals" : {
+            "format" : "int32",
+            "maximum" : 4,
+            "minimum" : 0,
+            "type" : [ "integer", "null" ]
+          },
           "numericValue" : {
             "type" : [ "number", "null" ]
           },
@@ -666,7 +678,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "attributeOk", "characteristicId", "numericValue", "sampleNo" ],
+        "required" : [ "attributeOk", "characteristicId", "decimals", "numericValue", "sampleNo" ],
         "type" : "object"
       },
       "MeasurementView" : {
@@ -681,6 +693,10 @@
           "conforming" : {
             "type" : "boolean"
           },
+          "decimals" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
           "numericValue" : {
             "type" : [ "number", "null" ]
           },
@@ -692,7 +708,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "attributeOk", "characteristicId", "conforming", "numericValue", "recordedByName", "sampleNo" ],
+        "required" : [ "attributeOk", "characteristicId", "conforming", "decimals", "numericValue", "recordedByName", "sampleNo" ],
         "type" : "object"
       },
       "MonthCount" : {

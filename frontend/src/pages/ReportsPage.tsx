@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, data, type Schemas } from '../api/client'
-import { daysAgo, formatMonth, formatShortMonth, isoDate } from '../format'
+import { daysAgo, formatMonth, formatShortMonth, today } from '../format'
 import { t } from '../language'
 import { Input, Select } from '../ui/form'
 import { DataTable, Empty, FilterBar, Loaded, PageTitle, Panel, TextLink, useFilters } from '../ui/layout'
@@ -10,7 +10,7 @@ export function ReportsPage() {
   const filters = useFilters()
   const products = useProducts()
   const from = filters.get('from') || daysAgo(182)
-  const to = filters.get('to') || isoDate(new Date())
+  const to = filters.get('to') || today()
   const productId = filters.get('product') || undefined
   const defects = useQuery({
     queryKey: ['reports', 'defects', from, to, productId],
@@ -64,9 +64,7 @@ export function ReportsPage() {
         <div className="grid min-w-0 gap-9">
           <Panel title={t.reports.byMonth}>
             <Loaded query={months}>
-              {(rows) =>
-                rows.length === 0 ? <Empty>{t.reports.noLots}</Empty> : <Months rows={withGaps(rows).slice(-12)} />
-              }
+              {(rows) => (rows.length === 0 ? <Empty>{t.reports.noLots}</Empty> : <Months all={withGaps(rows)} />)}
             </Loaded>
           </Panel>
           <Panel title={t.reports.byProduct}>
@@ -136,8 +134,12 @@ export function ReportsPage() {
 
 type Month = Schemas['MonthCount']
 
-/** The first day of a month such as "2026-12-01", in the time zone of the reader. */
+/** The first day of a month such as "2026-12-01". A calendar date, so the time zone of the reader does no harm. */
 const firstDay = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1)
+const nextMonth = (month: string) => {
+  const [year = 0, number = 1] = month.split('-').map(Number)
+  return number === 12 ? `${year + 1}-01-01` : `${year}-${String(number + 1).padStart(2, '0')}-01`
+}
 const percent = (part: number, all: number) => t.format.percent(Math.round((part / all) * 100))
 const share = (r: { inspected: number; rejected: number }) =>
   r.inspected === 0 ? '' : percent(r.rejected, r.inspected)
@@ -148,17 +150,30 @@ export function withGaps(rows: Month[]): Month[] {
   if (!last) return []
   const known = new Map(rows.map((r) => [r.month, r]))
   const all: Month[] = []
-  for (const day = firstDay(rows[0]?.month ?? last.month); isoDate(day) <= last.month; day.setMonth(day.getMonth() + 1))
-    all.push(known.get(isoDate(day)) ?? { month: isoDate(day), inspected: 0, rejected: 0 })
+  for (let month = rows[0]?.month ?? last.month; month <= last.month; month = nextMonth(month))
+    all.push(known.get(month) ?? { month, inspected: 0, rejected: 0 })
   return all
 }
 
-/** The height of a column is the number of lots, its red part the rejected ones. */
-function Months({ rows }: { rows: Month[] }) {
+/** As many columns as can be read. Seven are enough for the period that the page starts with. */
+const COLUMNS = 12
+const COLUMNS_ON_A_PHONE = 7
+
+/** The height of a column is the number of lots, its red part the rejected ones. The table has every month. */
+function Months({ all }: { all: Month[] }) {
+  const rows = all.slice(-COLUMNS)
+  const cut = (columns: number, className: string) =>
+    all.length > columns && (
+      <p aria-hidden="true" className={`mt-1 text-muted ${className}`}>
+        {t.reports.lastMonths(columns, all.length)}
+      </p>
+    )
   const most = Math.max(...rows.map((r) => r.inspected))
   const height = (lots: number) => ({ height: `${(lots / most) * 5}rem` })
   return (
     <>
+      {cut(COLUMNS, 'max-sm:hidden')}
+      {cut(COLUMNS_ON_A_PHONE, 'sm:hidden')}
       <ul aria-hidden="true" className="mt-4 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
         <li className="flex items-center gap-2">
           <span className="size-2.5 bg-stop" />
@@ -173,7 +188,7 @@ function Months({ rows }: { rows: Month[] }) {
         {rows.map((r, i) => (
           <div
             key={r.month}
-            className={`min-w-0 flex-1 text-center tabular-nums ${i < rows.length - 6 ? 'max-sm:hidden' : ''}`}
+            className={`min-w-0 flex-1 text-center tabular-nums ${i < rows.length - COLUMNS_ON_A_PHONE ? 'max-sm:hidden' : ''}`}
           >
             <p className="mb-1.5 text-muted">{r.inspected || ''}</p>
             <div className="mx-1 grid gap-0.5 sm:mx-auto sm:w-3/5 sm:max-w-14">
@@ -199,7 +214,7 @@ function Months({ rows }: { rows: Month[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {all.map((r) => (
             <tr key={r.month}>
               <th scope="row">{formatMonth(firstDay(r.month))}</th>
               <td>{r.inspected}</td>

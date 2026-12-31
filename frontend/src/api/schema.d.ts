@@ -900,6 +900,7 @@ export interface components {
             version: number;
         };
         InspectionView: {
+            everyPart: boolean;
             measurements: components["schemas"]["MeasurementView"][];
             plan: components["schemas"]["PlanDetails"];
             summary: components["schemas"]["InspectionSummary"];
@@ -942,11 +943,14 @@ export interface components {
             mustChangePassword: boolean;
             /** @enum {string} */
             role: "OPERATOR" | "ENGINEER" | "MANAGER" | "ADMIN";
+            timeZone: string;
         };
         MeasurementInput: {
             attributeOk: boolean | null;
             /** Format: uuid */
             characteristicId: string;
+            /** Format: int32 */
+            decimals: number | null;
             numericValue: number | null;
             /** Format: int32 */
             sampleNo: number;
@@ -956,6 +960,8 @@ export interface components {
             /** Format: uuid */
             characteristicId: string;
             conforming: boolean;
+            /** Format: int32 */
+            decimals: number | null;
             numericValue: number | null;
             recordedByName: string;
             /** Format: int32 */

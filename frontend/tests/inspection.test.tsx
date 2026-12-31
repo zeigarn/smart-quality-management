@@ -17,10 +17,20 @@ const fetch = vi.hoisted(() => {
  * values, and it is refused if it is based on an older version.
  */
 const server = {
-  me: { id: 'u1', email: 'olga@example.com', fullName: 'Olga', role: 'OPERATOR', mustChangePassword: false },
+  me: {
+    id: 'u1',
+    email: 'olga@example.com',
+    fullName: 'Olga',
+    role: 'OPERATOR',
+    mustChangePassword: false,
+    timeZone: 'Europe/Rome',
+  },
   signedIn: true,
   version: 0,
   values: new Map<number, number>(),
+  /** As they were sent. A value that a test has put here itself does not say how exact it is. */
+  decimals: new Map<number, number | null>(),
+  everyPart: false,
   status: 'IN_PROGRESS',
   save(version: number, values: Map<number, number>) {
     if (version !== this.version) return false
@@ -60,10 +70,12 @@ function inspection() {
         { id: 'c1', name: 'Diameter', kind: 'NUMERIC', unit: 'mm', lowerLimit: 19, upperLimit: 21, sampleSize: 3 },
       ],
     },
+    everyPart: server.everyPart,
     measurements: [...server.values].map(([sampleNo, numericValue]) => ({
       characteristicId: 'c1',
       sampleNo,
       numericValue,
+      decimals: server.decimals.get(sampleNo) ?? null,
       attributeOk: null,
       conforming: numericValue <= 21,
       recordedByName: 'Enzo',
@@ -83,11 +95,13 @@ async function answer(request: Request): Promise<Response> {
   if (path === 'GET /api/inspections/i1') return Response.json(inspection())
   const body = (await request.json().catch(() => ({}))) as {
     version: number
-    measurements: { sampleNo: number; numericValue: number }[]
+    measurements: { sampleNo: number; numericValue: number; decimals: number | null }[]
   }
   if (path === 'PUT /api/inspections/i1/measurements') {
     const values = new Map(body.measurements.map((m) => [m.sampleNo, m.numericValue]))
-    return server.save(body.version, values) ? Response.json(inspection()) : problem(409, 'stale')
+    const saved = server.save(body.version, values)
+    if (saved) server.decimals = new Map(body.measurements.map((m) => [m.sampleNo, m.decimals]))
+    return saved ? Response.json(inspection()) : problem(409, 'stale')
   }
   if (path === 'POST /api/inspections/i1/complete') {
     if (body.version !== server.version) return problem(409, 'stale')
@@ -113,7 +127,14 @@ const sample = (n: number) => screen.findByRole('textbox', { name: `Diameter, sa
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }))
 
 beforeEach(() => {
-  Object.assign(server, { signedIn: true, version: 0, values: new Map(), status: 'IN_PROGRESS' })
+  Object.assign(server, {
+    signedIn: true,
+    version: 0,
+    values: new Map(),
+    decimals: new Map(),
+    everyPart: false,
+    status: 'IN_PROGRESS',
+  })
   sessionStorage.clear()
   fetch.mockImplementation(answer)
   vi.stubGlobal('scrollTo', vi.fn())
@@ -170,6 +191,46 @@ it('keeps the saved value when a new one cannot be read', async () => {
     ]),
   )
   expect(screen.getByText(/not saved yet/)).toBeInTheDocument()
+})
+
+it('shows a value as exactly as it was measured, also after it was saved', async () => {
+  server.values = new Map([[3, 20.5]])
+  const first = open()
+  await userEvent.type(await sample(1), '20.00')
+  await userEvent.type(await sample(2), '20')
+  await press('Save')
+  await waitFor(() => expect(server.values.size).toBe(3))
+  // Nobody has said it for the third one, and saving the others does not invent it.
+  expect([...server.decimals]).toEqual([
+    [1, 2],
+    [2, 0],
+    [3, null],
+  ])
+  first.unmount()
+  open()
+  expect(await sample(1)).toHaveValue('20.00')
+  expect(await sample(2)).toHaveValue('20')
+  expect(await sample(3)).toHaveValue('20.5')
+  expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument()
+
+  // The same number, measured again with a better instrument.
+  await userEvent.type(await sample(2), '.000')
+  expect(screen.getByText(/not saved yet/)).toBeInTheDocument()
+  await press('Save')
+  await waitFor(() => expect(server.decimals.get(2)).toBe(3))
+})
+
+it('says how many parts are affected at the least, and why every part is measured', async () => {
+  server.everyPart = true
+  open()
+  expect(await screen.findByText(/so every part is measured/)).toBeInTheDocument()
+  await userEvent.type(await sample(1), '22')
+  await userEvent.type(await sample(2), '22')
+  await userEvent.type(await sample(3), '20')
+  await press('Complete')
+  expect(await screen.findByLabelText('Parts affected')).toHaveAccessibleDescription(
+    'Of 100 in the lot, at least the 2 samples that failed',
+  )
 })
 
 it('replaces the old value of the next field', async () => {

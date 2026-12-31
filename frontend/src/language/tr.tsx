@@ -227,6 +227,8 @@ export const tr: Words = {
       'Henüz hata türü tanımlanmamış. Kalite mühendisi “Hata türleri” sayfasından yeni hata türleri ekleyebilir.',
     affected: 'Etkilenen parça sayısı',
     ofLot: (n) => `Partide toplam ${n} parça var.`,
+    ofLotAtLeast: (n, failed) =>
+      `Partide toplam ${n} parça var. En az ${failed} girin, çünkü ${failed} numune uygun değil.`,
     description: 'Açıklama',
   },
 
@@ -332,6 +334,9 @@ export const tr: Words = {
   inspection: {
     title: (lot) => `${lot} numaralı partinin muayenesi`,
     about: (product, revision, person) => `${product}, plan revizyonu ${revision}, başlatan: ${person}`,
+    everyPart: 'Partideki parça sayısı plandaki numune sayısından az olduğu için tüm parçalar ölçülür.',
+    samples: 'Numuneler',
+    everyPartWas: 'Tüm parçalar, plandakinden az',
     finished: 'Bitiş',
     cancelReason: 'İptal gerekçesi',
     nonconformity: 'Uygunsuzluk',
@@ -561,6 +566,7 @@ export const tr: Words = {
     to: 'Bitiş',
     byMonth: 'Üretim ayına göre muayene edilen partiler',
     noLots: 'Seçilen tarih aralığında üretilen partilerden hiçbiri muayene edilmedi.',
+    lastMonths: (n, all) => `${all} ayın son ${n} ayı gösteriliyor. Öncekiler için daha erken bir bitiş tarihi seçin.`,
     byProduct: 'Ürüne göre retle sonuçlanan muayeneler',
     noInspections: 'Seçilen tarih aralığında tamamlanmış muayene yok.',
     completed: 'Tamamlanan',

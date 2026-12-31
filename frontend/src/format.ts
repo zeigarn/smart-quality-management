@@ -2,14 +2,37 @@ import { language, t, type Language } from './language'
 
 const dates = (locale: string, day: Intl.DateTimeFormatOptions) => ({
   day: new Intl.DateTimeFormat(locale, day),
-  moment: new Intl.DateTimeFormat(locale, { ...day, hour: '2-digit', minute: '2-digit' }),
-  weekday: new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }),
   shortMonth: new Intl.DateTimeFormat(locale, { month: 'short' }),
   longMonth: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }),
 })
 const inLanguage: Record<Language, ReturnType<typeof dates>> = {
   en: dates('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
   tr: dates('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+}
+
+/** All that depends on the time zone. Without one it is that of the computer. */
+const clockIn = (timeZone?: string) => {
+  const moments = (locale: string, day: Intl.DateTimeFormatOptions) => ({
+    moment: new Intl.DateTimeFormat(locale, { ...day, hour: '2-digit', minute: '2-digit', timeZone }),
+    weekday: new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone }),
+  })
+  return {
+    en: moments('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+    tr: moments('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    // Sweden writes dates as "2026-12-31".
+    iso: new Intl.DateTimeFormat('sv-SE', { timeZone }),
+  }
+}
+let clock = clockIn()
+
+/** The pages show the time of the factory, as the server does. Someone elsewhere may already have the next day. */
+export function setTimeZone(timeZone: string) {
+  try {
+    clock = clockIn(timeZone)
+  } catch {
+    // Java knows a few names that a browser does not, for example "UTC+2".
+    clock = clockIn()
+  }
 }
 
 /** For a calendar date such as "2026-12-31". It is the same day everywhere, so no time zone is involved. */
@@ -19,22 +42,20 @@ export function formatDate(date: string) {
 }
 
 export function formatTime(instant: string) {
-  return inLanguage[language].moment.format(new Date(instant))
+  return clock[language].moment.format(new Date(instant))
 }
 
-export const formatWeekday = (date: Date) => inLanguage[language].weekday.format(date)
 export const formatMonth = (date: Date) => inLanguage[language].longMonth.format(date)
 export const formatShortMonth = (date: Date) => inLanguage[language].shortMonth.format(date)
 
-export function isoDate(date: Date) {
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
-}
+/** Today at the factory, such as "2026-12-31". */
+export const today = () => clock.iso.format(new Date())
+export const todayInWords = () => clock[language].weekday.format(new Date())
 
 export function daysAgo(days: number) {
-  const date = new Date()
-  date.setDate(date.getDate() - days)
-  return isoDate(date)
+  const date = new Date(today())
+  date.setUTCDate(date.getUTCDate() - days)
+  return date.toISOString().slice(0, 10)
 }
 
 /** Reads "20.02" and "20,02". Returns null for anything that is not a plain number. */
@@ -42,6 +63,9 @@ export function parseNumber(text: string): number | null {
   const clean = text.trim().replace(',', '.')
   return /^-?\d+(\.\d+)?$/.test(clean) ? Number(clean) : null
 }
+
+/** How exactly a number was written: 2 for "20.00". */
+export const decimalsIn = (text: string) => (/[.,](\d+)\s*$/.exec(text)?.[1] ?? '').length
 
 /** A number that is written down already, with the decimal sign of the language. Any other text stays as it is. */
 export const localNumber = (text: string) =>

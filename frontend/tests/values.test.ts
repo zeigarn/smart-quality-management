@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { formatDate, formatExcess, formatLimits, parseNumber } from '../src/format'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  daysAgo,
+  decimalsIn,
+  formatDate,
+  formatExcess,
+  formatLimits,
+  formatTime,
+  parseNumber,
+  setTimeZone,
+  today,
+  todayInWords,
+} from '../src/format'
 import { changes, merge } from '../src/pages/draft'
 import { firstOf } from '../src/pages/HomePage'
 import { judge } from '../src/pages/InspectionPage'
@@ -20,6 +31,46 @@ describe('reading a number', () => {
   it.each(['', '20.', '1.000,5', '1e3', '0x10', 'Infinity', '20 mm'])('refuses %j', (text) =>
     expect(parseNumber(text)).toBeNull(),
   )
+})
+
+it.each([
+  ['20', 0],
+  ['20.00', 2],
+  ['20,010 ', 3],
+  ['yes', 0],
+])('counts the decimals of %j', (text, decimals) => expect(decimalsIn(text)).toBe(decimals))
+
+/** The tests run in New York. In Tokyo it is already the next year when Rome still has the old one. */
+describe('the time of the factory', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    setTimeZone('America/New_York')
+  })
+
+  it.each([
+    ['Europe/Rome', '2026-12-31', 'Thursday 31 December', '31 Dec 2026, 16:30'],
+    ['Asia/Tokyo', '2027-01-01', 'Friday 1 January', '1 Jan 2027, 00:30'],
+  ])('counts in %s, wherever the computer is', (zone, date, words, moment) => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T15:30:00Z') })
+    setTimeZone(zone)
+    expect(today()).toBe(date)
+    expect(todayInWords().replace(',', '')).toBe(words)
+    expect(formatTime('2026-12-31T15:30:00Z')).toBe(moment)
+  })
+
+  it('counts days back over a change of the clocks', () => {
+    vi.useFakeTimers({ now: new Date('2026-03-29T22:30:00Z') })
+    setTimeZone('Europe/Rome')
+    expect(today()).toBe('2026-03-30')
+    expect(daysAgo(1)).toBe('2026-03-29')
+    expect(daysAgo(30)).toBe('2026-02-28')
+  })
+
+  it('falls back to the computer when the browser does not know the name', () => {
+    vi.useFakeTimers({ now: new Date('2027-01-01T02:00:00Z') })
+    setTimeZone('No/Where')
+    expect(today()).toBe('2026-12-31')
+  })
 })
 
 describe('limits', () => {
@@ -114,7 +165,10 @@ describe('judging an entry', () => {
 
 describe('what is not saved yet', () => {
   it('does not depend on the order of typing or on the way a number is written', () => {
-    expect(changes(1, { a: '20', b: '19.9' }, { b: '19,90', a: '20.0' })).toEqual({})
+    expect(changes(1, { a: '20.0', b: '19.9' }, { b: '19,9', a: ' 20,0' })).toEqual({})
+  })
+  it('includes a value that was measured more exactly', () => {
+    expect(changes(1, { a: '20' }, { a: '20.00' })).toEqual({ a: { version: 1, base: '20', mine: '20.00' } })
   })
   it('includes new, changed and emptied fields, each with the value it started from', () => {
     expect(changes(1, { a: '20', b: '19.9' }, { a: '', b: '19.8', c: 'yes' })).toEqual({
@@ -132,6 +186,7 @@ describe('a draft and newer saved values', () => {
     ['nobody else has changed it', '20', '20.1', '20.0', '20.1'],
     ['nobody else has measured it', '', '20.1', '', '20.1'],
     ['both have typed the same', '20', '20.1', '20,10', '20,10'],
+    ['only this person has said how exact it is', '20', '20.00', '20', '20.00'],
     ['only this person has emptied it', '20', '', '20', ''],
   ])('are put together when %s', (_, base, mine, saved, expected) => {
     expect(merge(2, { a: saved }, draft(base, mine))).toEqual({ entries: { a: expected }, conflicts: {} })

@@ -5,7 +5,7 @@
  * Each one is kept with the value it replaces. When someone else saves in the meantime, this tells whether both have
  * changed the same field (a three-way merge).
  */
-import { parseNumber } from '../format'
+import { decimalsIn, parseNumber } from '../format'
 
 /** What stands in the fields, by characteristic and sample. "yes" and "no" for the checks without a number. */
 export type Entries = Record<string, string>
@@ -19,7 +19,7 @@ export interface Change {
 }
 export type Draft = Record<string, Change>
 
-/** "20,0" and "20" are the same value. */
+/** "20,0" and "20" are the same value, so nobody has to choose between them. */
 function meaning(text: string | undefined) {
   const clean = (text ?? '').trim()
   const number = parseNumber(clean)
@@ -28,12 +28,16 @@ function meaning(text: string | undefined) {
 
 export const same = (a: string | undefined, b: string | undefined) => meaning(a) === meaning(b)
 
+/** The same value, and measured equally exactly: "20,0" and "20.0", but not "20". */
+export const identical = (a: string | undefined, b: string | undefined) =>
+  same(a, b) && decimalsIn(a ?? '') === decimalsIn(b ?? '')
+
 /** The fields that differ from the saved values. A field that was emptied counts too. */
 export function changes(version: number, saved: Entries, entries: Entries): Draft {
   const places = new Set([...Object.keys(saved), ...Object.keys(entries)])
   return Object.fromEntries(
     [...places]
-      .filter((place) => !same(saved[place], entries[place]))
+      .filter((place) => !identical(saved[place], entries[place]))
       .map((place) => [place, { version, base: saved[place] ?? '', mine: entries[place] ?? '' }]),
   )
 }
@@ -46,9 +50,8 @@ export function merge(version: number, saved: Entries, draft: Draft): { entries:
   const entries = { ...saved }
   const conflicts: Draft = {}
   for (const [place, change] of Object.entries(draft)) {
-    if (same(saved[place], change.mine)) continue
     if (change.version === version || same(saved[place], change.base)) entries[place] = change.mine
-    else conflicts[place] = change
+    else if (!same(saved[place], change.mine)) conflicts[place] = change
   }
   return { entries, conflicts }
 }

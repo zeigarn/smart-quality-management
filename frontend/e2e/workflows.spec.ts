@@ -70,6 +70,21 @@ test('from a failed measurement to the approved release of the lot', async ({ br
   await expect(second.getByText('Used as is', { exact: true })).toBeVisible()
 })
 
+test('a lot with fewer parts than samples is measured completely', async ({ browser }) => {
+  const operator = await person(browser, 'operator')
+  await newLot(operator, FLANGE, 1)
+  await operator.getByRole('button', { name: 'Start inspection' }).click()
+  await expect(operator.getByText('so every part is measured')).toBeVisible()
+  await operator.getByLabel('Bore diameter, sample 1').fill('89.000')
+  await operator.getByLabel('Flatness, sample 1').fill('0.04')
+  await operator.getByRole('radio', { name: 'Bolt holes complete, sample 1: OK' }).check()
+  await expect(operator.getByText('3 of 3 values')).toBeVisible()
+  await operator.getByRole('button', { name: 'Complete' }).click()
+  await expect(operator.getByText('Accepted', { exact: true })).toBeVisible()
+  // The zeros say how exactly it was measured.
+  await expect(operator.getByText('89.000', { exact: true })).toBeVisible()
+})
+
 test('from a reported defect to a verified corrective action', async ({ browser }) => {
   const operator = await person(browser, 'operator')
   await newLot(operator, FLANGE)

@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+The database is updated at the first start.
+
 ### Added
 
 - The pages in Turkish beside English, with comma numbers and Turkish dates. The browser's language decides until somebody chooses another one. Number fields accept a comma and a point in both languages.
@@ -18,10 +20,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Nothing is chosen beforehand in a form: the product of a new lot, the severity of a defect and the decision about parts have to be chosen. All that is missing is named at once.
 - A released lot shows the defects that were approved for use as is, and so does the panel in which it is released.
 - A lot with an unfinished inspection offers to continue it. On a phone its next step stands at the top.
-- Measured values keep as many decimals as their limits, so 20.00 no longer becomes 20.
+- If a lot has fewer parts than its plan has samples, every part is measured. Before, the inspection asked for more parts than there were.
+- The number of parts affected cannot be smaller than the number of samples that failed.
+- The pages use the time zone of the factory for all dates and times, not that of the computer in front of them. In the API, `GET /api/me` names it.
+- The report by month says when it shows only the last months of a long period.
 
 ### Fixed
 
+- A measured value keeps the decimals it was typed with, also in the audit log, so 20.00 no longer becomes 20. In the API, measurements have `decimals`.
 - Saving a value that cannot be read, such as "19.9920.00", removed the value that was saved before. Now the saved value stays, and the page says what was not saved.
 - The Enter key selects the value of the next field, so typing replaces it.
 - On a phone or with a large zoom, the bar of an inspection no longer covers the field in use, and messages no longer cover the buttons.

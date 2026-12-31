@@ -1,6 +1,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { createContext, useContext, type ReactNode } from 'react'
 import { api, ApiError, data, type Role, type Schemas } from './api/client'
+import { setTimeZone } from './format'
 
 export type Me = Schemas['Me']
 
@@ -23,6 +24,7 @@ export function useMeQuery() {
 }
 
 export function MeProvider({ me, children }: { me: Me; children: ReactNode }) {
+  setTimeZone(me.timeZone)
   return <MeContext value={me}>{children}</MeContext>
 }
 

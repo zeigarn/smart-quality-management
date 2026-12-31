@@ -55,6 +55,8 @@ stateDiagram-v2
   Rejected --> [*]
 ```
 
+The samples of a characteristic are different parts. If a plan asks for five samples and the lot has only two parts left, both of them are measured. This number is fixed when the inspection starts. A lot without any parts left cannot be inspected.
+
 An inspection that finds a value outside its limits rejects the lot. The nonconformity and the hold are part of the same step.
 
 While an inspection is in progress, a typing mistake can be corrected. The first value, its author and every correction go into the audit log. An inspection with a value outside its limits cannot be cancelled, because that would be a way around the decision.
@@ -88,7 +90,7 @@ stateDiagram-v2
 
 Only a report by hand can be cancelled. What an inspection measured is a fact and needs a decision.
 
-**Parts affected** says how many parts have this defect. A part can have two defects, so the numbers of two nonconformities may include the same part, and their sum can be larger than the lot. The report by defect type adds them up in the same way.
+**Parts affected** says how many parts have this defect. After an inspection these are at least the samples that failed. If samples failed in two characteristics, they can be the same parts, so the larger number counts and not the sum. A part can have two defects, so the numbers of two nonconformities may include the same part, and their sum can be larger than the lot. The report by defect type adds them up in the same way.
 
 **Parts removed** says how many parts left the lot when a scrap or return was carried out. Here each part counts once, and the total can never exceed the lot. If parts of the lot were removed before, the application cannot know whether they are the same ones. So it asks the person who closes the nonconformity how many of its parts were already gone.
 

@@ -85,6 +85,126 @@ class InspectionIT {
         complete(started, Map.of("version", version(started))).expect(409, "incomplete");
     }
 
+    /** The samples of a characteristic are different parts. A plan for two of them cannot be carried out on one. */
+    @Test
+    void aLotWithFewerPartsThanSamplesIsMeasuredCompletely() {
+        String lot = scenario.lotOf(1).id();
+        Answer started = scenario.start(lot);
+        assertThat(started.body().at("/everyPart").asBoolean()).isTrue();
+        assertThat(started.body().at("/plan/characteristics/0/sampleSize").asInt())
+                .isEqualTo(1);
+        save(started, scenario.values(started, 20.0, 20.0, true)).expect(400, "invalid");
+
+        String diameter = started.body().at("/plan/characteristics/0/id").asString();
+        String surface = started.body().at("/plan/characteristics/1/id").asString();
+        Answer measured = save(
+                        started,
+                        Map.of(
+                                "measurements",
+                                List.of(
+                                        Map.of("characteristicId", diameter, "sampleNo", 1, "numericValue", 20),
+                                        Map.of("characteristicId", surface, "sampleNo", 1, "attributeOk", true)),
+                                "version",
+                                version(started)))
+                .expect(200);
+        Answer completed =
+                complete(measured, Map.of("version", version(measured))).expect(200);
+        assertThat(completed.body().at("/plan/characteristics/0/sampleSize").asInt())
+                .isEqualTo(1);
+        scenario.release(scenario.engineer(), lot).expect(204);
+    }
+
+    @Test
+    void aLotWithEnoughPartsIsMeasuredAsThePlanSays() {
+        Answer started = scenario.start(scenario.lotOf(2).id());
+        assertThat(started.body().at("/everyPart").asBoolean()).isFalse();
+        assertThat(started.body().at("/plan/characteristics/0/sampleSize").asInt())
+                .isEqualTo(2);
+    }
+
+    /** Version 1.1.0 did not count the parts, and its inspections may already have more values than that. */
+    @Test
+    void anInspectionFromAnOlderVersionKeepsTheSamplesOfItsPlan() {
+        Answer started = scenario.start(scenario.lotOf(1).id());
+        jdbc.sql("update inspection set parts_available = null where id = ?::uuid")
+                .param(inspectionId(started))
+                .update();
+        Answer measured =
+                save(started, scenario.values(started, 20.05, 20.05, true)).expect(200);
+        assertThat(measured.body().at("/plan/characteristics/0/sampleSize").asInt())
+                .isEqualTo(2);
+        complete(measured, Map.of("version", version(measured), "nonconformity", scenario.report(1)))
+                .expect(200);
+    }
+
+    @Test
+    void partsThatLeftTheLotAreNoSamples() {
+        String lot = scenario.lot().id();
+        scenario.settled(scenario.reported(lot, 99), "SCRAP");
+        Answer started = scenario.start(lot);
+        assertThat(started.body().at("/plan/characteristics/0/sampleSize").asInt())
+                .isEqualTo(1);
+
+        String empty = scenario.lot().id();
+        scenario.settled(scenario.reported(empty, 100), "SCRAP");
+        scenario.operator().post("/api/lots/" + empty + "/inspections", null).expect(409, "no-parts-left");
+    }
+
+    /** Two samples outside the limits are two parts, whatever else is wrong with the lot. */
+    @Test
+    void aNonconformityHasAtLeastTheSamplesThatFailed() {
+        Answer started = scenario.start(scenario.lot().id());
+        Answer measured =
+                save(started, scenario.values(started, 20.05, 20.05, false)).expect(200);
+        complete(measured, Map.of("version", version(measured), "nonconformity", scenario.report(1)))
+                .expect(400, "invalid");
+        assertThat(scenario.lotNow(measured.body().at("/summary/lotId").asString())
+                        .text("status"))
+                .isEqualTo("PENDING");
+        complete(measured, Map.of("version", version(measured), "nonconformity", scenario.report(2)))
+                .expect(200);
+    }
+
+    /** "20.00" says more than "20": how exactly it was measured. */
+    @Test
+    void aValueKeepsTheDecimalsItWasMeasuredWith() {
+        Answer started = scenario.start(scenario.lot().id());
+        String diameter = started.body().at("/plan/characteristics/0/id").asString();
+        Map<String, Object> exact =
+                Map.of("characteristicId", diameter, "sampleNo", 1, "numericValue", 20, "decimals", 3);
+        Map<String, Object> unknown = Map.of("characteristicId", diameter, "sampleNo", 2, "numericValue", 20);
+        Answer saved = save(started, Map.of("measurements", List.of(exact, unknown), "version", version(started)))
+                .expect(200);
+        assertThat(saved.body().at("/measurements/0/decimals").asInt()).isEqualTo(3);
+        assertThat(saved.body().at("/measurements/1/decimals").isNull()).isTrue();
+
+        Map<String, Object> lessExact =
+                Map.of("characteristicId", diameter, "sampleNo", 1, "numericValue", 20, "decimals", 1);
+        save(saved, Map.of("measurements", List.of(lessExact, unknown), "version", version(saved)))
+                .expect(200);
+        List<String> log =
+                jdbc.sql("""
+                        select coalesce(details ->> 'values', details ->> 'changes') from audit_event
+                        where entity_id = ?::uuid and action <> 'inspection.started' order by id
+                        """).param(inspectionId(started)).query(String.class).list();
+        assertThat(log).containsExactly("Diameter (1: 20.000, 2: 20)", "Diameter, sample 1: 20.000, now 20.0");
+    }
+
+    @Test
+    void theDecimalsCannotContradictTheValue() {
+        Answer started = scenario.start(scenario.lot().id());
+        String diameter = started.body().at("/plan/characteristics/0/id").asString();
+        String surface = started.body().at("/plan/characteristics/1/id").asString();
+        for (Map<String, Object> wrong : List.<Map<String, Object>>of(
+                Map.of("characteristicId", diameter, "sampleNo", 1, "numericValue", 20.01, "decimals", 1),
+                Map.of("characteristicId", diameter, "sampleNo", 1, "numericValue", 20, "decimals", 5),
+                Map.of("characteristicId", diameter, "sampleNo", 1, "numericValue", 20, "decimals", -1),
+                Map.of("characteristicId", surface, "sampleNo", 1, "attributeOk", true, "decimals", 0))) {
+            save(started, Map.of("measurements", List.of(wrong), "version", version(started)))
+                    .expect(400, "invalid");
+        }
+    }
+
     @Test
     void onlyValuesThatFitThePlanAreSaved() {
         Answer started = scenario.start(scenario.lot().id());

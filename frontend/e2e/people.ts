@@ -21,12 +21,12 @@ export async function person(browser: Browser, account: Account) {
 
 export const unique = () => Math.random().toString(36).slice(2, 8).toUpperCase()
 
-export async function newLot(page: Page, product: string) {
+export async function newLot(page: Page, product: string, parts = 60) {
   const number = `T-${unique()}`
   await page.goto('/lots/new')
   await page.getByLabel('Lot number').fill(number)
   await page.getByLabel('Product').selectOption({ label: product })
-  await page.getByLabel('Number of parts').fill('60')
+  await page.getByLabel('Number of parts').fill(String(parts))
   await page.getByRole('button', { name: 'Record lot' }).click()
   await expect(page.getByRole('heading', { name: `Lot ${number}` })).toBeVisible()
   return { number, url: page.url() }

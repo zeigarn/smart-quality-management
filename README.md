@@ -65,7 +65,7 @@ docker compose logs app        # shows the first account and its temporary passw
 | Setting in `.env` | Meaning | Default |
 |---|---|---|
 | `DATABASE_PASSWORD` | Read only when the database is created | `local-only` |
-| `QUALITY_TIME_ZONE` | Decides on which day something happened | `Europe/Rome` |
+| `QUALITY_TIME_ZONE` | Time zone of the factory. All dates and times are shown in it | `Europe/Rome` |
 | `QUALITY_FIRST_ADMIN_EMAIL` | The first account | `admin@example.com` |
 | `QUALITY_FIRST_ADMIN_PASSWORD` | Its temporary password | generated |
 | `APP_PORT` | Port on this computer | `8080` |

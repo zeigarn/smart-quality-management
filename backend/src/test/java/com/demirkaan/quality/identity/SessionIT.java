@@ -7,6 +7,7 @@ import com.demirkaan.quality.support.ApiClient;
 import com.demirkaan.quality.support.ApiClient.Answer;
 import com.demirkaan.quality.support.IntegrationTest;
 import com.demirkaan.quality.support.TestUsers;
+import java.time.Clock;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,9 @@ class SessionIT {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    Clock clock;
 
     private String userId(ApiClient client) {
         return client.get("/api/me").expect(200).id();
@@ -49,6 +53,13 @@ class SessionIT {
         client.get("/api/me").expect(200);
         client.delete("/api/session").expect(204);
         client.get("/api/me").expect(401);
+    }
+
+    /** Otherwise the pages would take "today" from the computer in front of them. */
+    @Test
+    void thePagesLearnTheTimeZoneOfTheFactory() {
+        assertThat(users.the(Role.OPERATOR).get("/api/me").expect(200).text("timeZone"))
+                .isEqualTo(clock.getZone().getId());
     }
 
     @Test

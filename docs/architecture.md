@@ -81,11 +81,13 @@ erDiagram
   inspection {
     text status "IN_PROGRESS, COMPLETED, CANCELLED"
     text result "ACCEPTED, REJECTED"
+    int parts_available "at the start"
     int version
   }
   measurement {
     int sample_no PK
     numeric numeric_value
+    smallint decimals "as measured"
     boolean attribute_ok
     boolean conforming
   }
@@ -123,7 +125,7 @@ erDiagram
 
 The diagram leaves out most columns that say who did something and when, and the tables of Spring Session. The [migrations](../backend/src/main/resources/db/migration) are complete.
 
-Limits and measurements are `numeric`, not floating point. So 20.02 is exactly the limit and not a little more.
+Limits and measurements are `numeric`, not floating point. So 20.02 is exactly the limit and not a little more. How many decimals a value was measured with is stored next to it, because 20.00 and 20 are the same number for the database and for JSON.
 
 ## What happens when an inspection fails
 

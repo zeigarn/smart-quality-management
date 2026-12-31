@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { api, ApiError, data, type Schemas } from '../api/client'
-import { formatExcess, formatLimits, formatNumber, localNumber, parseNumber } from '../format'
+import { decimalsIn, formatExcess, formatLimits, formatNumber, localNumber, parseNumber } from '../format'
 import { ncNumber } from '../labels'
 import { language, t } from '../language'
 import { useCan, useMe } from '../session'
@@ -14,11 +14,12 @@ import { useNotify } from '../ui/notice'
 import { readReport, ReportFields } from '../ui/ReportFields'
 import { Sheet } from '../ui/sheet'
 import { InspectionTag } from '../ui/tag'
-import { changes, merge, readDraft, same, writeDraft, type Draft, type Entries } from './draft'
+import { changes, identical, merge, readDraft, same, writeDraft, type Draft, type Entries } from './draft'
 import { useRefresh } from './queries'
 
 type Inspection = Schemas['InspectionView']
 type Characteristic = Schemas['CharacteristicDetails']
+type Measurement = Schemas['MeasurementView']
 
 const place = (characteristicId: string, sampleNo: number) => `${characteristicId}/${sampleNo}`
 const samples = (c: Characteristic) => Array.from({ length: c.sampleSize }, (_, i) => i + 1)
@@ -57,7 +58,7 @@ export function InspectionPage() {
 }
 
 function Finished({ inspection }: { inspection: Inspection }) {
-  const { summary, plan, measurements } = inspection
+  const { summary, plan, everyPart, measurements } = inspection
   return (
     <div className="grid gap-10">
       <NotSaved inspection={inspection} />
@@ -66,6 +67,7 @@ function Finished({ inspection }: { inspection: Inspection }) {
           items={[
             [t.common.product, `${summary.productCode} ${summary.productName}`],
             [t.common.plan, t.common.revision(plan.revision)],
+            [t.inspection.samples, everyPart ? t.inspection.everyPartWas : null],
             [t.common.started, <Signed at={summary.startedAt} by={summary.startedByName} />],
             [
               t.inspection.finished,
@@ -95,18 +97,13 @@ function Finished({ inspection }: { inspection: Inspection }) {
             <ol className={row(c)}>
               {samples(c).map((sampleNo) => {
                 const m = measurements.find((x) => x.characteristicId === c.id && x.sampleNo === sampleNo)
-                const decimals = decimalsOf(c, measurements)
                 return (
                   <li key={sampleNo} className="min-w-0">
                     <p className="text-muted">{t.inspection.sample(sampleNo)}</p>
                     <p className={`reading my-1 ${sizeOf(c, 6)} ${m && !m.conforming ? 'text-stop' : ''}`}>
                       {!m
                         ? t.inspection.noValue
-                        : m.numericValue !== null
-                          ? formatNumber(m.numericValue, decimals)
-                          : m.attributeOk
-                            ? t.inspection.ok
-                            : t.inspection.notOk}
+                        : (written(m, c, measurements) ?? (m.attributeOk ? t.inspection.ok : t.inspection.notOk))}
                     </p>
                     {m && !m.conforming && (
                       <p className="font-medium text-stop">
@@ -126,10 +123,15 @@ function Finished({ inspection }: { inspection: Inspection }) {
 }
 
 /**
- * All values of a characteristic are shown with as many decimals as the most exact of them, and at least as many as its
- * limits have. The end of "20.00" says how exactly it was measured.
+ * A number as it was typed. The end of "20.00" says how exactly it was measured. Where that is not known, it gets as
+ * many decimals as the most exact value of its characteristic, and at least as many as the limits have.
  */
-function decimalsOf(c: Characteristic, all: Inspection['measurements']) {
+function written(m: Measurement, c: Characteristic | undefined, all: Measurement[]) {
+  if (m.numericValue === null) return null
+  return formatNumber(m.numericValue, m.decimals ?? (c && usualDecimals(c, all)))
+}
+
+function usualDecimals(c: Characteristic, all: Measurement[]) {
   const numbers = [
     c.lowerLimit,
     c.upperLimit,
@@ -217,15 +219,11 @@ const inWords = (text: string) =>
   localNumber(text.trim())
 
 function toEntries({ plan, measurements }: Inspection): Entries {
-  const decimals = new Map(plan.characteristics.map((c) => [c.id, decimalsOf(c, measurements)]))
+  const characteristics = new Map(plan.characteristics.map((c) => [c.id, c]))
   return Object.fromEntries(
     measurements.map((m) => [
       place(m.characteristicId, m.sampleNo),
-      m.numericValue !== null
-        ? formatNumber(m.numericValue, decimals.get(m.characteristicId))
-        : m.attributeOk
-          ? 'yes'
-          : 'no',
+      written(m, characteristics.get(m.characteristicId), measurements) ?? (m.attributeOk ? 'yes' : 'no'),
     ]),
   )
 }
@@ -289,6 +287,10 @@ function Measuring({ inspection }: { inspection: Inspection }) {
   )
   const count = (j: Judgement) => all.filter((x) => x.judgement === j).length
   const failing = count('fails')
+  // Sample 1 of two characteristics can be the same part, so the numbers are not added up.
+  const failedParts = Math.max(
+    ...plan.characteristics.map((c) => all.filter((x) => x.c === c && x.judgement === 'fails').length),
+  )
   const unreadable = count('unreadable')
   const missing = count('empty') + unreadable
   const undecided = Object.keys(conflicts).length
@@ -312,6 +314,11 @@ function Measuring({ inspection }: { inspection: Inspection }) {
 
   async function save() {
     const stored = toEntries(base)
+    /** A value that nobody has touched stays as it is, also when it does not say how exactly it was measured. */
+    const decimalsToSave = (at: string, text: string) =>
+      identical(stored[at], text)
+        ? (base.measurements.find((m) => place(m.characteristicId, m.sampleNo) === at)?.decimals ?? null)
+        : decimalsIn(text)
     const measurements = all
       // What cannot be read is no reason to remove the value that is saved. It stays until there is a new one.
       .map((x) => (x.judgement === 'unreadable' ? { ...x, text: stored[place(x.c.id, x.n)] ?? '' } : x))
@@ -320,6 +327,7 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         characteristicId: c.id,
         sampleNo: n,
         numericValue: c.kind === 'NUMERIC' ? parseNumber(text) : null,
+        decimals: c.kind === 'NUMERIC' ? decimalsToSave(place(c.id, n), text) : null,
         attributeOk: c.kind === 'ATTRIBUTE' ? text === 'yes' : null,
       }))
     const body = { measurements, version: summary.version }
@@ -379,6 +387,7 @@ function Measuring({ inspection }: { inspection: Inspection }) {
       <p className="-mt-3 mb-6 text-muted lg:-mt-5">
         {t.inspection.about(`${summary.productCode} ${summary.productName}`, plan.revision, summary.startedByName)}
       </p>
+      {base.everyPart && <p className="mb-6">{t.inspection.everyPart}</p>}
       <div ref={grid} onKeyDown={next} className="grid items-start gap-5 lg:grid-cols-2">
         {plan.characteristics.map((c) => (
           <Plate
@@ -431,7 +440,7 @@ function Measuring({ inspection }: { inspection: Inspection }) {
             done={t.inspection.rejected}
             onSubmit={(values) => complete(readReport(values))}
           >
-            <ReportFields quantity={summary.lotQuantity} />
+            <ReportFields quantity={summary.lotQuantity} failed={failedParts} />
           </Form>
         </Sheet>
       )}

@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.time.Clock;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,11 +26,8 @@ class SessionController {
             @NotBlank @Size(max = 254) String email,
             @NotBlank @Size(max = Passwords.MAX_LENGTH) String password) {}
 
-    record Me(UUID id, String email, String fullName, Role role, boolean mustChangePassword) {
-        static Me of(CurrentUser user) {
-            return new Me(user.id(), user.email(), user.fullName(), user.role(), user.mustChangePassword());
-        }
-    }
+    /** @param timeZone of the factory. It decides which day is "today", also for someone who is elsewhere */
+    record Me(UUID id, String email, String fullName, Role role, boolean mustChangePassword, String timeZone) {}
 
     record PasswordChange(
             @NotBlank @Size(max = Passwords.MAX_LENGTH) String currentPassword,
@@ -39,16 +37,28 @@ class SessionController {
             String newPassword) {}
 
     private final AccountService accounts;
+    private final Clock clock;
 
-    SessionController(AccountService accounts) {
+    SessionController(AccountService accounts, Clock clock) {
         this.accounts = accounts;
+        this.clock = clock;
+    }
+
+    private Me describe(CurrentUser user) {
+        return new Me(
+                user.id(),
+                user.email(),
+                user.fullName(),
+                user.role(),
+                user.mustChangePassword(),
+                clock.getZone().getId());
     }
 
     @PostMapping("/api/session")
     Me signIn(@Valid @RequestBody SignIn body, HttpServletRequest request) {
         User user = accounts.signIn(body.email().strip(), body.password(), request.getRemoteAddr());
         startSession(user, request);
-        return Me.of(user.toCurrentUser());
+        return describe(user.toCurrentUser());
     }
 
     @DeleteMapping("/api/session")
@@ -62,7 +72,7 @@ class SessionController {
 
     @GetMapping("/api/me")
     Me me(@AuthenticationPrincipal CurrentUser user) {
-        return Me.of(user);
+        return describe(user);
     }
 
     @PutMapping("/api/me/password")
@@ -72,7 +82,7 @@ class SessionController {
             HttpServletRequest request) {
         User changed = accounts.changePassword(user, body.currentPassword(), body.newPassword());
         startSession(changed, request);
-        return Me.of(changed.toCurrentUser());
+        return describe(changed.toCurrentUser());
     }
 
     /** A new session every time, so an id that someone knew before the sign-in is worthless after it. */

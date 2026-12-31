@@ -14,6 +14,10 @@ public record CharacteristicDetails(
         @Nullable BigDecimal upperLimit,
         int sampleSize) {
 
+    CharacteristicDetails forParts(int parts) {
+        return new CharacteristicDetails(id, name, kind, unit, lowerLimit, upperLimit, Math.min(sampleSize, parts));
+    }
+
     /** The limits themselves still conform. */
     public boolean accepts(BigDecimal value) {
         return (lowerLimit == null || value.compareTo(lowerLimit) >= 0)

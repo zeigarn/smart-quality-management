@@ -4,7 +4,7 @@ import { useDefectTypes } from '../pages/queries'
 import { Input, options, Select, TextArea, type Values } from './form'
 
 /** What was found, the same for an inspection and for a report by hand. */
-export function ReportFields({ quantity }: { quantity: number }) {
+export function ReportFields({ quantity, failed = 0 }: { quantity: number; failed?: number }) {
   const types = useDefectTypes()
   const active = types.data?.filter((type) => type.active)
   return (
@@ -31,7 +31,7 @@ export function ReportFields({ quantity }: { quantity: number }) {
         name="quantityAffected"
         inputMode="numeric"
         autoComplete="off"
-        hint={t.report.ofLot(quantity)}
+        hint={failed > 1 ? t.report.ofLotAtLeast(quantity, failed) : t.report.ofLot(quantity)}
       />
       <TextArea label={t.report.description} name="description" />
     </>

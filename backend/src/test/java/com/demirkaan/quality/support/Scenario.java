@@ -86,6 +86,17 @@ public class Scenario {
     }
 
     public Answer lot(String productId, String producedOn) {
+        return lot(productId, producedOn, 100);
+    }
+
+    /** A lot of a product with a released plan. */
+    public Answer lotOf(int quantity) {
+        String product = product().id();
+        releasedPlan(product);
+        return lot(product, "2026-12-01", quantity);
+    }
+
+    private Answer lot(String productId, String producedOn, int quantity) {
         return operator()
                 .post(
                         "/api/lots",
@@ -95,7 +106,7 @@ public class Scenario {
                                 "productId",
                                 productId,
                                 "quantity",
-                                100,
+                                quantity,
                                 "producedOn",
                                 producedOn))
                 .expect(201);

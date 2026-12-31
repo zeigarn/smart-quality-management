@@ -9,12 +9,12 @@ import com.demirkaan.quality.inspection.MeasurementRepository.Count;
 import com.demirkaan.quality.inspection.MeasurementRepository.MeasurementView;
 import com.demirkaan.quality.lot.LotInfo;
 import com.demirkaan.quality.lot.Lots;
+import com.demirkaan.quality.nonconformity.LotFindings;
 import com.demirkaan.quality.nonconformity.Nonconformities;
 import com.demirkaan.quality.nonconformity.NonconformityReport;
 import com.demirkaan.quality.shared.Access;
 import com.demirkaan.quality.shared.ApiException;
 import com.demirkaan.quality.shared.CurrentUser;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,13 +69,20 @@ class InspectionService {
     @Access.Staff
     public InspectionView start(CurrentUser user, UUID lotId) {
         LotInfo lot = lots.lockUndecided(lotId);
-        if (nonconformities.findings(lotId).anyOpen()) {
+        LotFindings findings = nonconformities.findings(lotId);
+        if (findings.anyOpen()) {
             throw ApiException.conflict(
                     "open-nonconformity", "Close the open nonconformity first. Then inspect the lot again.");
         }
+        int parts = lot.quantity() - Math.toIntExact(findings.partsRemoved());
+        if (parts <= 0) {
+            throw ApiException.conflict(
+                    "no-parts-left",
+                    "All parts were scrapped or returned, so nothing is left to inspect. Reject the lot.");
+        }
         PlanDetails plan = catalog.releasedPlan(lot.productId());
-        Inspection inspection =
-                inspections.saveAndFlush(new Inspection(lotId, plan.id(), lot.productId(), user.id(), clock.instant()));
+        Inspection inspection = inspections.saveAndFlush(
+                new Inspection(lotId, plan.id(), lot.productId(), parts, user.id(), clock.instant()));
         audit.record(
                 user,
                 "inspection.started",
@@ -95,11 +102,12 @@ class InspectionService {
                 throw ApiException.invalid("measurements", "There are two values for the same sample.");
             }
         }
-        PlanDetails plan = catalog.plan(inspection.planId());
+        PlanDetails plan = inspection.toMeasure(catalog.plan(inspection.planId()));
         List<MeasurementView> before = measurements.list(id);
+        // This checks the values, so it comes before they are put into words.
+        measurements.replace(id, plan, values, user.id());
         List<String> corrections = corrections(plan, before, values);
         String entered = entered(plan, before, values);
-        measurements.replace(id, plan, values, user.id());
         inspections.touch(id);
         if (!entered.isEmpty()) {
             audit.record(user, "inspection.measured", "inspection", id, Map.of("values", entered));
@@ -121,7 +129,7 @@ class InspectionService {
                         .filter(value -> value.characteristicId().equals(characteristic.id()))
                         .filter(value -> !known.contains(value.characteristicId() + "/" + value.sampleNo()))
                         .sorted(Comparator.comparingInt(MeasurementInput::sampleNo))
-                        .map(value -> value.sampleNo() + ": " + text(value.numericValue(), value.attributeOk()))
+                        .map(value -> value.sampleNo() + ": " + value.inWords())
                         .collect(Collectors.collectingAndThen(
                                 Collectors.joining(", "),
                                 list -> list.isEmpty() ? "" : characteristic.name() + " (" + list + ")")))
@@ -139,8 +147,8 @@ class InspectionService {
             for (MeasurementView old : before) {
                 if (old.characteristicId().equals(characteristic.id())) {
                     MeasurementInput now = after.get(old.characteristicId() + "/" + old.sampleNo());
-                    String from = text(old.numericValue(), old.attributeOk());
-                    String to = now == null ? "removed" : text(now.numericValue(), now.attributeOk());
+                    String from = MeasurementInput.inWords(old.numericValue(), old.decimals(), old.attributeOk());
+                    String to = now == null ? "removed" : now.inWords();
                     if (!from.equals(to)) {
                         corrections.add(
                                 "%s, sample %d: %s, now %s".formatted(characteristic.name(), old.sampleNo(), from, to));
@@ -149,13 +157,6 @@ class InspectionService {
             }
         }
         return corrections;
-    }
-
-    private static String text(@Nullable BigDecimal number, @Nullable Boolean ok) {
-        if (number != null) {
-            return number.stripTrailingZeros().toPlainString();
-        }
-        return Boolean.TRUE.equals(ok) ? "OK" : "not OK";
     }
 
     /**
@@ -167,7 +168,7 @@ class InspectionService {
     public InspectionView complete(CurrentUser user, UUID id, @Nullable NonconformityReport report, int version) {
         Inspection inspection = lock(id, version);
         inspection.requireInProgress();
-        PlanDetails plan = catalog.plan(inspection.planId());
+        PlanDetails plan = inspection.toMeasure(catalog.plan(inspection.planId()));
         int expected = plan.characteristics().stream()
                 .mapToInt(CharacteristicDetails::sampleSize)
                 .sum();
@@ -184,6 +185,15 @@ class InspectionService {
         }
         if (result == InspectionResult.ACCEPTED && report != null) {
             throw ApiException.conflict("nothing-found", "All values conform, so there is no nonconformity to report.");
+        }
+        // An inspection from before version 1.2.0 can have more samples than the lot has parts.
+        int failedParts =
+                Math.min(count.failedParts(), lots.get(inspection.lotId()).quantity());
+        if (report != null && report.quantityAffected() < failedParts) {
+            throw ApiException.invalid(
+                    "quantityAffected",
+                    "%d samples do not conform, so at least %d parts are affected."
+                            .formatted(failedParts, failedParts));
         }
         inspection.complete(result, user.id(), clock.instant());
         inspections.flush();

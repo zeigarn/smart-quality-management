@@ -83,6 +83,8 @@ const sentences: Record<string, string> = {
   'This inspection is already finished.': 'Bu muayene daha önce tamamlanmış.',
   'Close the open nonconformity first. Then inspect the lot again.':
     'Önce açık uygunsuzluğu kapatın. Ardından partiyi yeniden muayene edin.',
+  'All parts were scrapped or returned, so nothing is left to inspect. Reject the lot.':
+    'Tüm parçalar hurdaya ayrıldığı veya iade edildiği için muayene edilecek parça kalmadı. Partiyi reddedin.',
   'Send at most 10000 values.': 'Tek seferde en fazla 10.000 değer gönderebilirsiniz.',
   'This characteristic is not in the plan.': 'Bu özellik planda yok.',
   'There are two values for the same sample.': 'Aynı numune için iki değer var.',
@@ -134,6 +136,11 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Enter (\d+) or less\.$/, (n) => `${n} veya daha küçük bir sayı girin.`],
   [/^The lot has only (\d+) parts\.$/, (n) => `Partide yalnızca ${n} parça var.`],
   [/^(.+) has only (\d+) samples\.$/, (name, n) => `${name} için yalnızca ${n} numune var.`],
+  [/^(.+) has more decimals than stated\.$/, (name) => `${name} için belirtilenden fazla ondalık basamak girildi.`],
+  [
+    /^(\d+) samples do not conform, so at least \d+ parts are affected\.$/,
+    (n) => `${n} numune uygun değil. Etkilenen parça sayısı en az ${n} olmalı.`,
+  ],
   [/^(.+) needs a number\.$/, (name) => `${name} için sayısal bir değer girin.`],
   [/^(.+) needs yes or no\.$/, (name) => `${name} için “Evet” veya “Hayır” seçin.`],
   [/^(\d+) of (\d+) values are missing\.$/, (n, all) => `Toplam ${all} değerden ${n} tanesi eksik.`],

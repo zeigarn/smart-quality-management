@@ -1,5 +1,6 @@
 package com.demirkaan.quality.inspection;
 
+import com.demirkaan.quality.catalog.PlanDetails;
 import com.demirkaan.quality.shared.ApiException;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -22,6 +23,8 @@ class Inspection {
     private UUID planId;
     /** Repeated here, so the database can check that lot and plan are about the same product. */
     private UUID productId;
+    /** Parts in the lot at the start. Null for an inspection from before version 1.2.0. */
+    private @Nullable Integer partsAvailable;
 
     @Enumerated(EnumType.STRING)
     private InspectionStatus status = InspectionStatus.IN_PROGRESS;
@@ -40,10 +43,11 @@ class Inspection {
 
     protected Inspection() {}
 
-    Inspection(UUID lotId, UUID planId, UUID productId, UUID startedBy, Instant now) {
+    Inspection(UUID lotId, UUID planId, UUID productId, int partsAvailable, UUID startedBy, Instant now) {
         this.lotId = lotId;
         this.planId = planId;
         this.productId = productId;
+        this.partsAvailable = partsAvailable;
         this.startedBy = startedBy;
         this.startedAt = now;
     }
@@ -82,6 +86,11 @@ class Inspection {
 
     UUID planId() {
         return planId;
+    }
+
+    /** What has to be measured: the plan, or every part if the lot has fewer of them than the plan has samples. */
+    PlanDetails toMeasure(PlanDetails plan) {
+        return partsAvailable == null ? plan : plan.forParts(partsAvailable);
     }
 
     InspectionStatus status() {

@@ -225,6 +225,7 @@ export const en = {
     noTypes: 'There are no defect types yet. An engineer adds them on the page “Defect types”.',
     affected: 'Parts affected',
     ofLot: (n: number) => `Of ${n} in the lot`,
+    ofLotAtLeast: (n: number, failed: number) => `Of ${n} in the lot, at least the ${failed} samples that failed`,
     description: 'Description',
   },
 
@@ -331,6 +332,9 @@ export const en = {
     title: (lot: string) => `Inspection of lot ${lot}`,
     about: (product: string, revision: number, person: string) =>
       `${product}, plan revision ${revision}, started by ${person}`,
+    everyPart: 'The lot has fewer parts than the plan has samples, so every part is measured.',
+    samples: 'Samples',
+    everyPartWas: 'Every part, fewer than in the plan',
     finished: 'Finished',
     cancelReason: 'Reason for the cancellation',
     nonconformity: 'Nonconformity',
@@ -555,6 +559,7 @@ export const en = {
     to: 'To',
     byMonth: 'Inspected lots by month of production',
     noLots: 'No lot from these days has been inspected.',
+    lastMonths: (n: number, all: number) => `The last ${n} of ${all} months. Choose an earlier end to see the others.`,
     byProduct: 'Rejected inspections by product',
     noInspections: 'No completed inspections in these days.',
     completed: 'Completed',

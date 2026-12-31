@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api, data } from '../api/client'
-import { formatDate, formatWeekday } from '../format'
+import { formatDate, todayInWords } from '../format'
 import { caNumber, ncNumber, type NonconformityStatus } from '../labels'
 import { t } from '../language'
 import { useCan } from '../session'
@@ -14,7 +14,7 @@ export function HomePage() {
   const can = useCan()
   return (
     <>
-      <PageTitle title={t.app.today} above={formatWeekday(new Date())}>
+      <PageTitle title={t.app.today} above={todayInWords()}>
         <Link to="/lots/new" className={buttonClass()}>
           {t.home.newLot}
         </Link>

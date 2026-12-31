@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router'
 import { api, data } from '../api/client'
-import { isoDate } from '../format'
+import { today } from '../format'
 import { t } from '../language'
 import { Form, Input, Select } from '../ui/form'
 import { BackLink, Loaded, PageTitle, Panel } from '../ui/layout'
@@ -46,7 +46,7 @@ export function NewLotPage() {
                   ))}
               </Select>
               <Input label={t.lots.parts} name="quantity" inputMode="numeric" autoComplete="off" />
-              <Input label={t.lots.producedOn} name="producedOn" type="date" defaultValue={isoDate(new Date())} />
+              <Input label={t.lots.producedOn} name="producedOn" type="date" defaultValue={today()} />
             </Form>
           )}
         </Loaded>

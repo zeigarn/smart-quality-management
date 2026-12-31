@@ -39,7 +39,12 @@ class InspectionQueries {
             int lotQuantity,
             int version) {}
 
-    record InspectionView(InspectionSummary summary, PlanDetails plan, List<MeasurementView> measurements) {}
+    /**
+     * @param plan with the samples that this inspection needs
+     * @param everyPart whether these are fewer than in the plan, because the lot has no more parts
+     */
+    record InspectionView(
+            InspectionSummary summary, PlanDetails plan, boolean everyPart, List<MeasurementView> measurements) {}
 
     private static final String SELECT = """
             select i.*, l.lot_number, l.quantity as lot_quantity, p.code as product_code, p.name as product_name,
@@ -56,10 +61,13 @@ class InspectionQueries {
 
     private final JdbcClient jdbc;
     private final Catalog catalog;
+    private final InspectionRepository inspections;
     private final MeasurementRepository measurements;
 
-    InspectionQueries(JdbcClient jdbc, Catalog catalog, MeasurementRepository measurements) {
+    InspectionQueries(
+            JdbcClient jdbc, Catalog catalog, InspectionRepository inspections, MeasurementRepository measurements) {
         this.jdbc = jdbc;
+        this.inspections = inspections;
         this.catalog = catalog;
         this.measurements = measurements;
     }
@@ -79,6 +87,8 @@ class InspectionQueries {
                 .query(InspectionSummary.class)
                 .optional()
                 .orElseThrow(() -> ApiException.notFound("The inspection"));
-        return new InspectionView(summary, catalog.plan(summary.planId()), measurements.list(id));
+        PlanDetails plan = catalog.plan(summary.planId());
+        PlanDetails toMeasure = inspections.findById(id).orElseThrow().toMeasure(plan);
+        return new InspectionView(summary, toMeasure, !toMeasure.equals(plan), measurements.list(id));
     }
 }

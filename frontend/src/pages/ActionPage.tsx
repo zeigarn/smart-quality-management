@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { api, data, everything, type Schemas } from '../api/client'
-import { formatDate, formatTime, isoDate } from '../format'
+import { formatDate, formatTime, today } from '../format'
 import { caNumber, ncNumber } from '../labels'
 import { t } from '../language'
 import { useCan, useMe } from '../session'
@@ -154,7 +154,7 @@ function Tasks({ a }: { a: Action }) {
                   </option>
                 ))}
               </Select>
-              <Input label={t.action.untilWhen} name="dueOn" type="date" min={isoDate(new Date())} />
+              <Input label={t.action.untilWhen} name="dueOn" type="date" min={today()} />
             </div>
           </Form>
         </Sheet>
