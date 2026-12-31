@@ -154,7 +154,7 @@ class SessionIT {
                 .isEqualTo("email");
         // In English, whatever language the computer that runs this has.
         assertThat(answer.body().path("errors").path(0).path("message").asString())
-                .isEqualTo("must not be blank");
+                .isEqualTo("Fill in this field.");
         client.post("/api/session", "{not json").expect(400);
     }
 

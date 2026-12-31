@@ -63,7 +63,10 @@ class CatalogController {
     record UpdateItem(@NotBlank @Size(max = 100) String name, boolean active, int version) {}
 
     record UpdatePlan(
-            @NotNull @Size(max = 50) List<@Valid @NotNull CharacteristicInput> characteristics, int version) {}
+            @NotNull @Size(max = 50, message = "Use at most 50 characteristics.")
+            List<@Valid @NotNull CharacteristicInput> characteristics,
+
+            int version) {}
 
     record ReleasePlan(int version) {}
 

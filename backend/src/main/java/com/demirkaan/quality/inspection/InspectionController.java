@@ -27,7 +27,10 @@ import org.springframework.web.bind.annotation.RestController;
 class InspectionController {
 
     record SaveMeasurements(
-            @NotNull @Size(max = 10_000) List<@Valid @NotNull MeasurementInput> measurements, int version) {}
+            @NotNull @Size(max = 10_000, message = "Send at most 10000 values.")
+            List<@Valid @NotNull MeasurementInput> measurements,
+
+            int version) {}
 
     record Complete(@Nullable @Valid NonconformityReport nonconformity, int version) {}
 
