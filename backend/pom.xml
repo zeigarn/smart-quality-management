@@ -13,7 +13,7 @@
 
   <groupId>com.demirkaan</groupId>
   <artifactId>quality</artifactId>
-  <version>1.0.1</version>
+  <version>1.1.0</version>
   <name>Smart Quality Management</name>
 
   <properties>

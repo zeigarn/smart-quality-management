@@ -2,7 +2,9 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-31
+
+A new look and a report by month. The database stays as it is.
 
 ### Added
 
@@ -55,5 +57,6 @@ First release.
 - Sample data of a made-up company
 - Docker Compose files for normal use and for the sample data
 
+[1.1.0]: https://github.com/zeigarn/smart-quality-management/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/zeigarn/smart-quality-management/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/zeigarn/smart-quality-management/releases/tag/v1.0.0
