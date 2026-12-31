@@ -24,6 +24,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/quality
       SPRING_DATASOURCE_USERNAME: quality
       SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-local-only}
+      QUALITY_TIME_ZONE: ${QUALITY_TIME_ZONE:-Europe/Rome}
+      # Read once, when there are no accounts yet. Without a password, the app writes one to its log.
+      QUALITY_FIRST_ADMIN_EMAIL: ${QUALITY_FIRST_ADMIN_EMAIL:-admin@example.com}
+      QUALITY_FIRST_ADMIN_PASSWORD: ${QUALITY_FIRST_ADMIN_PASSWORD:-}
+      # Set this to "native" only behind a reverse proxy. See SECURITY.md.
+      SERVER_FORWARD_HEADERS_STRATEGY: ${SERVER_FORWARD_HEADERS_STRATEGY:-none}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     depends_on:

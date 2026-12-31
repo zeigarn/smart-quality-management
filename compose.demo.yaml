@@ -1,0 +1,24 @@
+# Adds made-up sample data. It has its own name, so its database is never the one with your real data.
+#
+#   docker compose -f compose.yaml -f compose.demo.yaml up --build -d
+name: quality-demo
+
+services:
+  app:
+    environment:
+      QUALITY_FIRST_ADMIN_PASSWORD: first-demo-password
+
+  # Runs once and stops. If the data is already there, it changes nothing.
+  sample-data:
+    image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    command: ["node", "/demo/load.mjs"]
+    environment:
+      QUALITY_URL: http://app:8080
+      ADMIN_PASSWORD: first-demo-password
+    volumes:
+      - ./demo:/demo:ro
+    user: node
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: "no"

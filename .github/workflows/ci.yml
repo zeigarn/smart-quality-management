@@ -44,6 +44,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - name: The API types belong to the API description
+        run: npm run api && git diff --exit-code src/api
       - run: npm run lint
       - run: npm test
       - run: npm run build
@@ -63,9 +65,44 @@ jobs:
         run: test "$(docker compose exec -T app id -un)" = app
       - name: The database is not reachable from outside
         run: test -z "$(docker compose port database 5432 2>/dev/null | grep -v ':0$')"
+      - name: The password of the first administrator is in the log
+        run: |
+          docker compose logs app | grep -q 'First account: admin@example.com with the temporary password'
       - name: Logs
         if: failure()
         run: docker compose logs
+
+  # The whole system with the sample data, used through a browser.
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.yaml:compose.demo.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start everything and prepare the browser
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund && npx playwright install --with-deps --only-shell chromium) &
+          docker compose up --build -d
+          wait $!
+      - name: The sample data is complete
+        run: test "$(docker wait "$(docker compose ps -aq sample-data)")" = 0
+      - run: npm run e2e
+        working-directory: frontend
+      - name: Logs
+        if: failure()
+        run: docker compose logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-traces
+          path: frontend/test-results
+          retention-days: 7
 
   vulnerabilities:
     runs-on: ubuntu-24.04
