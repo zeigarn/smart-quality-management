@@ -39,12 +39,20 @@ class LoginThrottleTest {
     }
 
     @Test
+    void aWholeShiftCanSignInFromOneAddress() {
+        for (int i = 0; i < 3 * LoginThrottle.PER_ADDRESS; i++) {
+            use("user" + i + "@example.test", "10.0.0.1", 1);
+            throttle.succeeded("user" + i + "@example.test", "10.0.0.1");
+        }
+    }
+
+    @Test
     void theLimitEndsAfterTheWindowAndAfterASuccess() {
         use("ada@example.test", "10.0.0.1", LoginThrottle.PER_ACCOUNT);
         assertThat(throttle.allow("ada@example.test", "10.0.0.1")).isFalse();
         now.updateAndGet(time -> time.plus(LoginThrottle.WINDOW).plus(Duration.ofSeconds(1)));
         use("ada@example.test", "10.0.0.1", LoginThrottle.PER_ACCOUNT);
-        throttle.succeeded("ada@example.test");
+        throttle.succeeded("ada@example.test", "10.0.0.1");
         assertThat(throttle.allow("ada@example.test", "10.0.0.1")).isTrue();
     }
 }

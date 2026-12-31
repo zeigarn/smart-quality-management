@@ -11,7 +11,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
- * Limits how often a password can be guessed, per account and per address.
+ * Limits how often a password can be guessed wrongly, per account and per address.
  *
  * <p>The counts are in memory: there is one application, and a restart only gives an attacker a few more tries.
  */
@@ -34,15 +34,21 @@ class LoginThrottle {
     synchronized boolean allow(String email, String address) {
         Instant now = clock.instant();
         if (attempts.size() > MAX_KEYS) {
-            attempts.values().removeIf(times -> times.getLast().isBefore(now.minus(WINDOW)));
+            attempts.values()
+                    .removeIf(times -> times.isEmpty() || times.getLast().isBefore(now.minus(WINDOW)));
         }
         // Not "&&": both have to be counted.
         return count("account " + email.toLowerCase(Locale.ROOT), PER_ACCOUNT, now)
                 & count("address " + address, PER_ADDRESS, now);
     }
 
-    synchronized void succeeded(String email) {
+    /** Takes the attempt back, because a whole shift may sign in from one address within minutes. */
+    synchronized void succeeded(String email, String address) {
         attempts.remove("account " + email.toLowerCase(Locale.ROOT));
+        Deque<Instant> times = attempts.get("address " + address);
+        if (times != null) {
+            times.pollLast();
+        }
     }
 
     private boolean count(String key, int limit, Instant now) {

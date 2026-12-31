@@ -46,7 +46,7 @@ class AccountService {
             // The same answer in every case, so nobody learns which addresses have an account.
             throw ApiException.unauthorized("bad-credentials", "The e-mail address or the password is wrong.");
         }
-        throttle.succeeded(email);
+        throttle.succeeded(email, address);
         record(user.get(), "session.started");
         return user.get();
     }
@@ -57,7 +57,8 @@ class AccountService {
 
     /** Ends all sessions of the user. The caller renews the one that is in use. */
     User changePassword(CurrentUser current, String oldPassword, String newPassword) {
-        if (!throttle.allow(current.email(), "password change " + current.id())) {
+        String address = "password change " + current.id();
+        if (!throttle.allow(current.email(), address)) {
             throw ApiException.tooManyRequests("Too many attempts. Try again in 15 minutes.");
         }
         User before = users.findById(current.id()).orElseThrow();
@@ -67,7 +68,7 @@ class AccountService {
         if (oldPassword.equals(newPassword)) {
             throw ApiException.invalid("newPassword", "Choose a password that you have not used here before.");
         }
-        throttle.succeeded(current.email());
+        throttle.succeeded(current.email(), address);
         String hash = passwords.hash(newPassword);
         return transaction.execute(status -> {
             User user = users.findById(current.id()).orElseThrow();
