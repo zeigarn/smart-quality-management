@@ -13,7 +13,7 @@ import { useNotify } from '../ui/notice'
 import { readReport, ReportFields } from '../ui/ReportFields'
 import { Sheet } from '../ui/sheet'
 import { InspectionTag } from '../ui/tag'
-import { changes, readDraft, writeDraft, type Entries } from './draft'
+import { changes, merge, readDraft, same, writeDraft, type Draft, type Entries } from './draft'
 import { useRefresh } from './queries'
 
 type Inspection = Schemas['InspectionView']
@@ -53,9 +53,11 @@ export function InspectionPage() {
   )
 }
 
-function Finished({ inspection: { summary, plan, measurements } }: { inspection: Inspection }) {
+function Finished({ inspection }: { inspection: Inspection }) {
+  const { summary, plan, measurements } = inspection
   return (
     <div className="grid gap-8">
+      <NotSaved inspection={inspection} />
       <Panel>
         <Facts
           items={[
@@ -101,6 +103,48 @@ function Finished({ inspection: { summary, plan, measurements } }: { inspection:
   )
 }
 
+/** Someone else finished the inspection first. What this person had typed may not vanish without a word. */
+function NotSaved({ inspection }: { inspection: Inspection }) {
+  const me = useMe()
+  const { id } = inspection.summary
+  const [draft, setDraft] = useState(() => readDraft(id, me.id))
+  const saved = toEntries(inspection)
+  const lines = inspection.plan.characteristics.flatMap((c) =>
+    samples(c).flatMap((n) => {
+      const change = draft[place(c.id, n)]
+      return change && !same(saved[place(c.id, n)], change.mine)
+        ? [`${c.name}, sample ${n}: ${inWords(change.mine)}`]
+        : []
+    }),
+  )
+  if (lines.length === 0) return null
+  return (
+    <div role="alert" className="grid justify-items-start gap-3 rounded-2xl bg-hold-wash p-5 text-hold sm:p-6">
+      <p className="font-medium">
+        This inspection was finished before you saved these values, so they do not count. If one of them does not
+        conform, report a defect on the lot.
+      </p>
+      <ul className="tabular-nums">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <Button
+        look="secondary"
+        onClick={() => {
+          writeDraft(id, me.id, {})
+          setDraft({})
+        }}
+      >
+        Discard them
+      </Button>
+    </div>
+  )
+}
+
+/** A value as it is shown outside its field. */
+const inWords = (text: string) => ({ yes: 'OK', no: 'Not OK', '': 'no value' })[text.trim()] ?? text.trim()
+
 function toEntries(inspection: Inspection): Entries {
   return Object.fromEntries(
     inspection.measurements.map((m) => [
@@ -141,9 +185,11 @@ function Measuring({ inspection }: { inspection: Inspection }) {
    */
   const [base, setBase] = useState(inspection)
   const { summary, plan } = base
-  const [entries, setEntries] = useState<Entries>(() => ({ ...toEntries(base), ...readDraft(summary.id, me.id) }))
+  const [{ entries, conflicts }, setFields] = useState(() =>
+    merge(summary.version, toEntries(base), readDraft(summary.id, me.id)),
+  )
   const [step, setStep] = useState<'measuring' | 'describing' | 'cancelling'>('measuring')
-  const [conflict, setConflict] = useState(false)
+  const [outdated, setOutdated] = useState(false)
   const { error, pending, run } = useSubmit()
   const grid = useRef<HTMLDivElement>(null)
 
@@ -156,7 +202,13 @@ function Measuring({ inspection }: { inspection: Inspection }) {
   const count = (j: Judgement) => all.filter((x) => x.judgement === j).length
   const failing = count('fails')
   const missing = count('empty') + count('unreadable')
-  const unsaved = changes(toEntries(base), entries)
+  const undecided = Object.keys(conflicts).length
+  // A conflict keeps the value it started from, so leaving the page is no decision.
+  const draftOf = (fields: { entries: Entries; conflicts: Draft }): Draft => ({
+    ...changes(summary.version, toEntries(base), fields.entries),
+    ...fields.conflicts,
+  })
+  const unsaved = draftOf({ entries, conflicts })
   const saved = Object.keys(unsaved).length === 0
 
   useEffect(() => writeDraft(summary.id, me.id, unsaved))
@@ -192,21 +244,30 @@ function Measuring({ inspection }: { inspection: Inspection }) {
       // The values have to be looked at again before anyone completes this.
       if (isStale(e)) {
         setStep('measuring')
-        setConflict(true)
+        setOutdated(true)
       }
       throw e
     }
-    writeDraft(summary.id, me.id, {})
     await refresh()
   }
 
-  /** The values of the others, with the own unsaved ones on top. */
-  async function merge() {
+  /** The values of the others, together with the own ones that are not saved. */
+  async function load() {
     const fresh = await data(api.GET('/api/inspections/{id}', { params }))
     client.setQueryData(['inspections', summary.id], fresh)
     setBase(fresh)
-    setEntries({ ...toEntries(fresh), ...unsaved })
-    setConflict(false)
+    // With what stands in the fields now, because someone may have typed while the values were on their way.
+    setFields((now) => merge(fresh.summary.version, toEntries(fresh), draftOf(now)))
+    setOutdated(false)
+  }
+
+  const enter = (at: string, text: string) => setFields((old) => ({ ...old, entries: { ...old.entries, [at]: text } }))
+
+  function decide(at: string, text: string) {
+    setFields((old) => ({
+      entries: { ...old.entries, [at]: text },
+      conflicts: Object.fromEntries(Object.entries(old.conflicts).filter(([other]) => other !== at)),
+    }))
   }
 
   /** Enter goes to the next field, so a row of measurements needs no mouse. */
@@ -227,15 +288,26 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         {plan.characteristics.map((c) => (
           <Panel key={c.id} title={c.name} side={<span className="font-medium text-muted">{formatLimits(c)}</span>}>
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-5">
-              {samples(c).map((n) => (
-                <Sample
-                  key={n}
-                  characteristic={c}
-                  sampleNo={n}
-                  text={entries[place(c.id, n)] ?? ''}
-                  onChange={(text) => setEntries((old) => ({ ...old, [place(c.id, n)]: text }))}
-                />
-              ))}
+              {samples(c).map((n) => {
+                const at = place(c.id, n)
+                const conflict = conflicts[at]
+                const text = entries[at] ?? ''
+                return conflict ? (
+                  <Choice
+                    key={n}
+                    label={`${c.name}, sample ${n}`}
+                    sampleNo={n}
+                    mine={conflict.mine}
+                    theirs={text}
+                    author={
+                      base.measurements.find((m) => m.characteristicId === c.id && m.sampleNo === n)?.recordedByName
+                    }
+                    onChoose={(chosen) => decide(at, chosen)}
+                  />
+                ) : (
+                  <Sample key={n} characteristic={c} sampleNo={n} text={text} onChange={(typed) => enter(at, typed)} />
+                )
+              })}
             </div>
           </Panel>
         ))}
@@ -294,17 +366,23 @@ function Measuring({ inspection }: { inspection: Inspection }) {
           />
         </div>
         <div className="grid gap-3 px-4 py-3.5 sm:px-5">
-          {!conflict && <ErrorMessage error={error} />}
-          {(conflict || isStale(error)) && (
+          {!outdated && <ErrorMessage error={error} />}
+          {(outdated || isStale(error)) && (
             <div role="alert" className="grid justify-items-start gap-3 rounded-xl bg-hold-wash p-4 text-hold">
               <p className="font-medium">
-                Someone else saved values for this inspection. Load them first. Your unsaved values stay in their
-                fields.
+                Someone else saved values for this inspection. Load them first. Where you have both changed the same
+                value, you choose which one counts.
               </p>
-              <Button look="secondary" disabled={pending} onClick={() => void run(merge)}>
+              <Button look="secondary" disabled={pending} onClick={() => void run(load)}>
                 Load the values of the others
               </Button>
             </div>
+          )}
+          {undecided > 0 && (
+            <p role="alert" className="rounded-xl bg-hold-wash p-4 font-medium text-hold">
+              You and someone else have changed {undecided === 1 ? 'the same value' : `the same ${undecided} values`}.
+              Choose which one counts in the marked {undecided === 1 ? 'field' : 'fields'}.
+            </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <p role="status" className="tabular-nums">
@@ -319,13 +397,13 @@ function Measuring({ inspection }: { inspection: Inspection }) {
             <div className="flex gap-2.5">
               <Button
                 look="secondary"
-                disabled={pending || saved}
+                disabled={pending || saved || undecided > 0}
                 onClick={() => void run(save).then((worked) => worked && notify('Values saved'))}
               >
                 Save
               </Button>
               <Button
-                disabled={pending || missing > 0}
+                disabled={pending || missing > 0 || undecided > 0}
                 onClick={() => (failing > 0 ? setStep('describing') : void run(() => complete(null)))}
               >
                 Complete
@@ -335,6 +413,45 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         </div>
       </div>
     </>
+  )
+}
+
+/** Two people have changed the same value. Neither is overwritten before someone has seen both. */
+function Choice({
+  label,
+  sampleNo,
+  mine,
+  theirs,
+  author = 'Someone else',
+  onChoose,
+}: {
+  label: string
+  sampleNo: number
+  mine: string
+  theirs: string
+  author?: string
+  onChoose: (text: string) => void
+}) {
+  const button =
+    'grid min-h-11 w-full content-center rounded-lg bg-raised px-3 py-1.5 text-left transition-colors hover:bg-wash'
+  return (
+    <div role="group" aria-label={`${label}, two values`} className="min-w-0">
+      <p aria-hidden="true" className="mb-1.5 text-sm text-muted">
+        Sample {sampleNo}
+      </p>
+      <div className="grid gap-1 rounded-xl bg-hold-wash p-1 ring-1 ring-hold">
+        {[
+          { text: mine, whose: 'Yours' },
+          { text: theirs, whose: author },
+        ].map(({ text, whose }) => (
+          <button key={whose} type="button" className={button} onClick={() => onChoose(text)}>
+            <span className="sr-only">{label}:</span>{' '}
+            <span className="text-lg leading-6 font-semibold break-words tabular-nums">{inWords(text)}</span>{' '}
+            <span className="text-sm break-words text-muted">{whose}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDate, formatLimits, parseNumber } from '../src/format'
-import { changes } from '../src/pages/draft'
+import { changes, merge } from '../src/pages/draft'
 import { judge } from '../src/pages/InspectionPage'
 import { isWithin, needlePosition } from '../src/ui/gauge'
 import { details } from '../src/ui/History'
@@ -83,13 +83,43 @@ describe('judging an entry', () => {
 })
 
 describe('what is not saved yet', () => {
-  it('does not depend on the order of typing or on the way a number is written', () =>
-    expect(changes({ a: '20', b: '19.5' }, { b: '19,50', a: ' 20.0 ' })).toEqual({}))
-
-  it('includes new, changed and emptied fields', () =>
-    expect(changes({ a: '1', b: '2', c: 'yes' }, { a: '1', b: '3', d: '4' })).toEqual({ b: '3', c: '', d: '4' }))
+  it('does not depend on the order of typing or on the way a number is written', () => {
+    expect(changes(1, { a: '20', b: '19.9' }, { b: '19,90', a: '20.0' })).toEqual({})
+  })
+  it('includes new, changed and emptied fields, each with the value it started from', () => {
+    expect(changes(1, { a: '20', b: '19.9' }, { a: '', b: '19.8', c: 'yes' })).toEqual({
+      a: { version: 1, base: '20', mine: '' },
+      b: { version: 1, base: '19.9', mine: '19.8' },
+      c: { version: 1, base: '', mine: 'yes' },
+    })
+  })
 })
 
+describe('a draft and newer saved values', () => {
+  const draft = (base: string, mine: string) => ({ a: { version: 1, base, mine } })
+
+  it.each([
+    ['nobody else has changed it', '20', '20.1', '20.0', '20.1'],
+    ['nobody else has measured it', '', '20.1', '', '20.1'],
+    ['both have typed the same', '20', '20.1', '20,10', '20,10'],
+    ['only this person has emptied it', '20', '', '20', ''],
+  ])('are put together when %s', (_, base, mine, saved, expected) => {
+    expect(merge(2, { a: saved }, draft(base, mine))).toEqual({ entries: { a: expected }, conflicts: {} })
+  })
+
+  it.each([
+    ['both have changed it', '20', '20.1', '20.2'],
+    ['both have measured it first', '', '20.1', '20.2'],
+    ['one has changed and the other removed it', '20', '20.1', ''],
+    ['one has emptied and the other changed it', '20', '', '20.2'],
+  ])('need a decision when %s', (_, base, mine, saved) => {
+    expect(merge(2, { a: saved }, draft(base, mine))).toEqual({ entries: { a: saved }, conflicts: draft(base, mine) })
+  })
+
+  it('leave the fields alone that are not in the draft', () => {
+    expect(merge(2, { a: '20', b: '5' }, draft('20', '20.1')).entries).toEqual({ a: '20.1', b: '5' })
+  })
+})
 it('a calendar date does not move to the day before', () => {
   // West of Greenwich, midnight in UTC is still yesterday.
   expect(new Date('2026-01-01T00:00:00Z').getDate()).toBe(31)

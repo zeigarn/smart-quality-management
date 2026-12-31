@@ -66,7 +66,7 @@ function inspection() {
       numericValue,
       attributeOk: null,
       conforming: numericValue <= 21,
-      recordedByName: 'Olga',
+      recordedByName: 'Enzo',
     })),
   }
 }
@@ -167,6 +167,114 @@ it('keeps unsaved values when someone leaves the page and comes back', async () 
   open()
   expect(await sample(1)).toHaveValue('20.1')
   expect(screen.getByText(/not saved yet/)).toBeInTheDocument()
+})
+
+/** The value that another person has saved for the same sample, and the own one that is not saved. */
+const mine = { name: 'Diameter, sample 1: 20.1 Yours' }
+const theirs = { name: 'Diameter, sample 1: 20.3 Enzo' }
+
+it('asks which value counts when someone else has measured the same sample while the page was closed', async () => {
+  const first = open()
+  await userEvent.type(await sample(1), '20.1')
+  first.unmount()
+  server.save(0, new Map([[1, 20.3]]))
+
+  // Leaving again without a decision does not make one.
+  const second = open()
+  expect(await screen.findByRole('button', theirs)).toBeInTheDocument()
+  second.unmount()
+  open()
+  expect(await screen.findByRole('button', theirs)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Complete' })).toBeDisabled()
+  expect(server.values).toEqual(new Map([[1, 20.3]]))
+
+  await userEvent.click(screen.getByRole('button', mine))
+  expect(await sample(1)).toHaveValue('20.1')
+  await press('Save')
+  await waitFor(() => expect(server.values).toEqual(new Map([[1, 20.1]])))
+})
+
+it('asks which value counts when a save is refused, and does not touch the other fields', async () => {
+  open()
+  await userEvent.type(await sample(1), '20.1')
+  await userEvent.type(await sample(2), '20.2')
+  server.save(
+    0,
+    new Map([
+      [1, 20.3],
+      [3, 19.5],
+    ]),
+  )
+  await press('Save')
+  await press('Load the values of the others')
+  await userEvent.click(await screen.findByRole('button', theirs))
+  expect(await sample(1)).toHaveValue('20.3')
+  expect(await sample(2)).toHaveValue('20.2')
+  expect(await sample(3)).toHaveValue('19.5')
+  await press('Save')
+  await waitFor(() => expect(server.values.get(2)).toBe(20.2))
+  expect(server.values.get(1)).toBe(20.3)
+})
+
+it('keeps what is typed while the values of the others are on their way', async () => {
+  open()
+  await userEvent.type(await sample(1), '20.1')
+  server.save(0, new Map([[2, 20.2]]))
+  await press('Save')
+  let arrive = () => {}
+  const waiting = new Promise<void>((resolve) => (arrive = resolve))
+  fetch.mockImplementation(async (request) => {
+    await waiting
+    return answer(request)
+  })
+  await press('Load the values of the others')
+  await userEvent.type(await sample(3), '19.5')
+  arrive()
+  await waitFor(async () => expect(await sample(2)).toHaveValue('20.2'))
+  expect(await sample(1)).toHaveValue('20.1')
+  expect(await sample(3)).toHaveValue('19.5')
+})
+
+it('does not ask when both have measured the same, or when only one has changed the value', async () => {
+  server.values = new Map([[2, 20.2]])
+  const first = open()
+  await userEvent.type(await sample(1), '20,10')
+  await userEvent.clear(await sample(2))
+  await userEvent.type(await sample(2), '20.4')
+  first.unmount()
+  server.save(
+    0,
+    new Map([
+      [1, 20.1],
+      [2, 20.2],
+    ]),
+  )
+  open()
+  expect(await sample(1)).toHaveValue('20.1')
+  expect(await sample(2)).toHaveValue('20.4')
+  expect(screen.queryByRole('button', { name: /Yours/ })).not.toBeInTheDocument()
+})
+
+it('asks about a draft of version 1.0.0, which does not tell what the value was before', async () => {
+  sessionStorage.setItem('measurements i1 u1', JSON.stringify({ 'c1/1': '20.1', 'c1/2': '20.2' }))
+  server.values = new Map([[1, 20.3]])
+  open()
+  expect(await screen.findByRole('button', theirs)).toBeInTheDocument()
+  expect(await sample(2)).toHaveValue('20.2')
+})
+
+it('shows what was not saved when someone else has finished the inspection', async () => {
+  open()
+  await userEvent.type(await sample(1), '20.1')
+  server.save(0, new Map([[1, 20.3]]))
+  server.status = 'COMPLETED'
+  await press('Save')
+  await press('Load the values of the others')
+  expect(await screen.findByText('Diameter, sample 1: 20.1')).toBeInTheDocument()
+  await press('Discard them')
+  expect(screen.queryByText('Diameter, sample 1: 20.1')).not.toBeInTheDocument()
+  expect(sessionStorage).toHaveLength(0)
 })
 
 it('asks for the password over the page when the session has ended, and loses nothing', async () => {

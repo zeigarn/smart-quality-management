@@ -175,3 +175,76 @@ test('a new account replaces its password, and closing it ends the work at once'
   await page.getByRole('link', { name: 'Nonconformities' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 })
+
+test('two people who measure the same sample see both values and choose one', async ({ browser }) => {
+  const operator = await person(browser, 'operator')
+  await newLot(operator, FLANGE)
+  await operator.getByRole('button', { name: 'Start inspection' }).click()
+  const bore = 'Bore diameter, sample 1'
+  await expect(operator.getByLabel(bore)).toBeVisible()
+  const engineer = await person(browser, 'engineer')
+  await engineer.goto(operator.url())
+  await expect(engineer.getByLabel(bore)).toBeVisible()
+
+  await engineer.getByLabel(bore).fill('89.05')
+  await engineer.getByLabel('Bore diameter, sample 2').fill('88.97')
+  await engineer.getByRole('button', { name: 'Save' }).click()
+  await expect(engineer.getByText('not saved yet')).toHaveCount(0)
+
+  await operator.getByLabel(bore).fill('89.01')
+  await operator.getByRole('button', { name: 'Save' }).click()
+  await operator.getByRole('button', { name: 'Load the values of the others' }).click()
+  await expect(operator.getByLabel('Bore diameter, sample 2')).toHaveValue('88.97')
+  await expect(operator.getByRole('button', { name: `${bore}: 89.05 Enzo Greco` })).toBeVisible()
+  await expect(operator.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+  // Looking at something else first changes nothing.
+  await operator.getByRole('link', { name: 'Lots', exact: true }).click()
+  await operator.goBack()
+  await operator.getByRole('button', { name: `${bore}: 89.01 Yours` }).click()
+  await operator.getByRole('button', { name: 'Save' }).click()
+  await expect(operator.getByText('not saved yet')).toHaveCount(0)
+  await engineer.reload()
+  await expect(engineer.getByLabel(bore)).toHaveValue('89.01')
+})
+
+test('parts with two defects leave the lot only once', async ({ browser }) => {
+  const engineer = await person(browser, 'engineer')
+  const lot = await newLot(engineer, FLANGE)
+  const pages: string[] = []
+  for (const defect of ['Surface damage', 'Wrong hardness']) {
+    await engineer.goto(lot.url)
+    await engineer.getByRole('button', { name: 'Report a defect' }).click()
+    await engineer.getByLabel('Defect type').selectOption({ label: defect })
+    await engineer.getByLabel('Parts affected').fill('40')
+    await engineer.getByLabel('Description').fill('Found while packing')
+    await engineer.getByRole('button', { name: 'Report defect' }).click()
+    const link = engineer.getByRole('row', { name: new RegExp(defect) }).getByRole('link', { name: /^NC-/ })
+    await link.click()
+    await engineer.getByLabel('What happens to the parts?').selectOption({ label: 'Scrap' })
+    await engineer.getByLabel('Reason').fill('Cannot be repaired')
+    await engineer.getByRole('button', { name: 'Save decision' }).click()
+    await expect(engineer.getByLabel('What was done?')).toBeVisible()
+    pages.push(engineer.url())
+  }
+  const [first, second] = pages as [string, string]
+  // The second page is already open when the first decision is carried out.
+  const manager = await person(browser, 'manager')
+  await manager.goto(second)
+  await manager.getByLabel('What was done?').fill('Scrapped')
+  await engineer.goto(first)
+  await engineer.getByLabel('What was done?').fill('40 parts scrapped')
+  await engineer.getByRole('button', { name: 'Close nonconformity' }).click()
+  await expect(engineer.getByText('Closed', { exact: true }).first()).toBeVisible()
+
+  await manager.getByRole('button', { name: 'Close nonconformity' }).click()
+  await expect(manager.getByText('40 parts of this lot were already scrapped or returned.')).toBeVisible()
+  const gone = manager.getByLabel('How many of these 40 parts were already gone?')
+  await gone.fill('10')
+  await manager.getByRole('button', { name: 'Close nonconformity' }).click()
+  await expect(gone).toHaveAttribute('aria-invalid', 'true')
+  await gone.fill('40')
+  await expect(manager.getByLabel('What was done?')).toHaveValue('Scrapped')
+  await manager.getByRole('button', { name: 'Close nonconformity' }).click()
+  await expect(manager.getByText('Parts removed from the lot')).toBeVisible()
+})

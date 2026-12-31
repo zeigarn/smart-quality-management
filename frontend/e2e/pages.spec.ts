@@ -37,6 +37,31 @@ const PAGES: [string, Account, (page: Page) => Promise<void>][] = [
     },
   ],
   [
+    'inspection-choice',
+    'operator',
+    async (page) => {
+      await first('/lots?q=26-1228', /26-1228/)(page)
+      await page
+        .getByRole('link', { name: /\d{4}, \d\d:\d\d/ })
+        .filter({ visible: true })
+        .first()
+        .click()
+      await expect(page.getByLabel('Outer diameter, sample 2')).toBeVisible()
+      // What this person typed before a colleague saved another value for the same sample.
+      await page.evaluate(async () => {
+        const me = (await (await fetch('/api/me')).json()) as { id: string }
+        const field = [...document.querySelectorAll('input')].find((i) =>
+          i.labels?.[0]?.textContent?.includes('sample 2'),
+        )
+        const at = field?.id.replace(/^m-(.*)-2$/, '$1/2') ?? ''
+        const draft = { [at]: { version: 0, base: '', mine: '20.031' } }
+        sessionStorage.setItem(`measurements ${location.pathname.split('/')[2]} ${me.id}`, JSON.stringify(draft))
+      })
+      await page.reload()
+      await expect(page.getByRole('button', { name: /sample 2: 20.031 Yours/ })).toBeVisible()
+    },
+  ],
+  [
     'inspection-finished',
     'engineer',
     async (page) => {
