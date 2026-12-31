@@ -63,6 +63,7 @@ class CorrectiveActionQueries {
     private static final String FILTER = """
             where (:q = '' or position(lower(:q) in lower('CA-' || lpad(a.number::text, 5, '0') || ' ' || a.title)) > 0)
               and (cast(:status as text) is null or a.status = :status)
+              and (not :open or a.status <> 'CLOSED')
             """;
     private static final String TASKS = """
             select t.*, a.id as action_id, a.number as action_number, a.title as action_title,
@@ -82,7 +83,7 @@ class CorrectiveActionQueries {
         this.clock = clock;
     }
 
-    public Page<ActionListItem> list(@Nullable String q, @Nullable ActionStatus status, int page) {
+    public Page<ActionListItem> list(@Nullable String q, @Nullable ActionStatus status, boolean open, int page) {
         String search = q == null ? "" : q.strip();
         String statusName = status == null ? null : status.name();
         List<ActionListItem> items = jdbc.sql("""
@@ -97,6 +98,7 @@ class CorrectiveActionQueries {
                         """ + FILTER + " order by a.number desc limit :size offset :offset")
                 .param("q", search)
                 .param("status", statusName)
+                .param("open", open)
                 .param("today", LocalDate.now(clock))
                 .param("size", Page.SIZE)
                 .param("offset", Page.offset(page))
@@ -105,6 +107,7 @@ class CorrectiveActionQueries {
         long total = jdbc.sql("select count(*) from corrective_action a " + FILTER)
                 .param("q", search)
                 .param("status", statusName)
+                .param("open", open)
                 .query(Long.class)
                 .single();
         return Page.of(items, total, page);

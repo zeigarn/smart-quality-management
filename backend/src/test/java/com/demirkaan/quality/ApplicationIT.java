@@ -50,4 +50,29 @@ class ApplicationIT {
                 .single();
         assertThat(failed).isZero();
     }
+
+    /** The tests have a small index.html of their own. The real one is built from the frontend folder. */
+    @Test
+    void anAddressOfAPageGetsTheIndexButAMissingEndpointDoesNot() {
+        client().get()
+                .uri("/lots/123")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectHeader()
+                .valueEquals("Cache-Control", "no-cache")
+                .expectHeader()
+                .valueMatches("Content-Security-Policy", ".*frame-ancestors 'none'.*")
+                .expectBody(String.class)
+                .value(body -> assertThat(body).contains("Test page"));
+        client().get().uri("/missing.js").exchange().expectStatus().isNotFound();
+        client().get()
+                .uri("/assets/app-123.js")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectHeader()
+                .valueMatches("Cache-Control", ".*immutable.*");
+        client().get().uri("/api/nothing").exchange().expectStatus().isUnauthorized();
+    }
 }

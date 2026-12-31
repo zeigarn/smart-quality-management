@@ -58,8 +58,9 @@ class CorrectiveActionController {
     Page<ActionListItem> list(
             @RequestParam(required = false) @Nullable String q,
             @RequestParam(required = false) @Nullable ActionStatus status,
+            @RequestParam(defaultValue = "false") boolean open,
             @RequestParam(defaultValue = "0") int page) {
-        return queries.list(q, status, page);
+        return queries.list(q, status, open, page);
     }
 
     @GetMapping("/corrective-actions/{id}")
