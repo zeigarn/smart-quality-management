@@ -50,9 +50,8 @@ class SecurityConfiguration {
                 .addFilterBefore(new SessionFilter(users), CsrfFilter.class)
                 // The token is in a cookie that only our own pages can read, and comes back in a header.
                 .csrf(csrf -> csrf.spa())
-                // SessionFilter does this work. Both parts of Spring Security would otherwise take each request for a
-                // new
-                // sign-in, and change the id of the session every time.
+                // SessionFilter does this work. Otherwise Spring Security takes each request for a new sign-in, and
+                // changes the id of the session every time.
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
                 .sessionManagement(session -> session.disable())
                 .requestCache(cache -> cache.disable())

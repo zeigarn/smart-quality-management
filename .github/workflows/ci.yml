@@ -94,6 +94,20 @@ jobs:
         run: test "$(docker wait "$(docker compose ps -aq sample-data)")" = 0
       - run: npm run e2e
         working-directory: frontend
+      - name: A backup can be restored with the commands from the README
+        run: |
+          count() { docker compose exec -T database psql -U quality -d quality -Atc "select count(*) from audit_event"; }
+          before="$(count)"
+          docker compose exec -T database pg_dump -U quality -Fc -f /tmp/quality.dump quality
+          docker compose cp database:/tmp/quality.dump quality.dump
+          # Signs in, so the audit log grows after the backup.
+          node demo/load.mjs
+          test "$(count)" -gt "$before"
+          docker compose cp quality.dump database:/tmp/quality.dump
+          docker compose stop app
+          docker compose exec -T database pg_restore -U quality -d quality --clean --if-exists --exit-on-error /tmp/quality.dump
+          docker compose up -d --wait app
+          test "$(count)" = "$before"
       - name: Logs
         if: failure()
         run: docker compose logs

@@ -218,6 +218,22 @@ class InspectionIT {
                 .isEqualTo(1);
     }
 
+    /** A bad value may not end up in an inspection that has just been accepted. */
+    @RepeatedTest(10)
+    void savingAValueAndCompletingAtTheSameMomentDoNotBothSucceed() {
+        String lot = scenario.lot().id();
+        Answer measured = scenario.measured(lot, true);
+        List<Integer> answers = Concurrently.run(
+                () -> save(measured, scenario.values(measured, 20.0, 25.0, true))
+                        .status(),
+                () -> complete(measured, Map.of("version", version(measured))).status());
+        assertThat(answers).containsExactlyInAnyOrder(200, 409);
+        assertThat(count("""
+                select count(*) from inspection i join measurement m on m.inspection_id = i.id
+                where i.lot_id = ?::uuid and i.result = 'ACCEPTED' and not m.conforming
+                """, lot)).isZero();
+    }
+
     /** The lock on the lot decides who comes first. In no order may a released lot have an open nonconformity. */
     @RepeatedTest(10)
     void aReleaseAndANewNonconformityAtTheSameMomentDoNotMissEachOther() {

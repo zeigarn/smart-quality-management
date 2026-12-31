@@ -2,64 +2,125 @@
 
 [![CI](https://github.com/zeigarn/smart-quality-management/actions/workflows/ci.yml/badge.svg)](https://github.com/zeigarn/smart-quality-management/actions/workflows/ci.yml)
 
-Quality control for small manufacturers: inspect a lot, record the measurements, decide what happens to defective parts, and make sure the cause is fixed.
+Quality control for small manufacturers. Inspect a lot, decide what happens to defective parts, let a second person approve it, and make sure the cause is fixed before it happens again.
 
-**Status: early development.** The application starts, connects to its database and reports its health. There are no quality features yet.
+![An inspection in progress. One of five diameters is outside its limits and marked red.](docs/images/inspection.png)
 
-| Next | |
+## What it does
+
+1. An **engineer** writes an inspection plan: what to measure, the limits, the number of samples. A **manager** releases it.
+2. An **operator** records a lot and its measurements. Each value is checked while it is typed.
+3. If a value is outside its limits, the lot goes on hold and a nonconformity is opened, in one step.
+4. An engineer decides: rework, scrap, return, or use as is. "Use as is" needs the approval of a manager who did not make the decision.
+5. If the defect keeps coming back, a corrective action collects the cause and the tasks. Someone other than its owner checks whether it helped.
+6. The lot can be released only when nothing is open and the last inspection allows it. Every step is in an audit log that cannot be changed.
+
+| | |
 |---|---|
-| 1. Accounts | Sign-in, roles, user management, audit log |
-| 2. Inspection plans | Products, defect types, plans with versions |
-| 3. Inspections | Lots, measurements, pass or fail |
-| 4. Nonconformities | Decision, approval, release of the lot |
-| 5. Corrective actions | Root cause, tasks, check of the result, overview |
+| ![The first page of a manager with the open work](docs/images/today.png) | ![A decision that waits for approval](docs/images/approval.png) |
+| ![Reports with defect types and rejected inspections](docs/images/reports.png) | <img src="docs/images/phone.png" alt="The inspection on a phone" height="360"> |
 
-## Run it
+**Status:** complete and tested, but never used in a factory. The rules are assumptions that no manufacturer has confirmed. [Rules and assumptions](docs/domain.md) lists them, and the questions I would ask first.
+
+## Try it
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```sh
-docker compose up --build --wait
+docker compose -f compose.yaml -f compose.demo.yaml up --build -d
 ```
 
-Then open <http://localhost:8080>. The data stays in a Docker volume when you stop the application with `docker compose down`.
+The first start takes a few minutes. Then open <http://localhost:8080> and sign in with the password `demo-quality-2027`:
 
-Before you store real data, set your own database password: write `DATABASE_PASSWORD=…` into a file named `.env`. Do this before the first start, because PostgreSQL reads the password only when it creates the database.
+| Account | Role | Look at |
+|---|---|---|
+| `operator@example.com` | Operator | Lot 26-1228, a half-finished inspection |
+| `engineer@example.com` | Quality engineer | NC-00006, which needs a decision |
+| `manager@example.com` | Quality manager | NC-00004, which this person decided and so cannot approve |
+| `manager2@example.com` | Quality manager | NC-00004 again, and here it can be approved |
+| `admin@example.com` | Administrator | Accounts and audit log |
 
-## Work on it
-
-You need JDK 21, Node.js 24 and Docker.
+The company, people and parts are made up. To delete everything again:
 
 ```sh
-cd backend && ./mvnw spring-boot:test-run    # application and a temporary database
-cd frontend && npm install && npm run dev    # pages with live reload, on http://localhost:5173
+docker compose -f compose.yaml -f compose.demo.yaml down --volumes
 ```
 
-| Check | Command |
-|---|---|
-| Backend: format, unit tests, integration tests | `cd backend && ./mvnw verify` |
-| Fix the Java format | `cd backend && ./mvnw spotless:apply` |
-| Frontend: lint, tests, types and build | `cd frontend && npm run lint && npm test && npm run build` |
+## Install it for real use
 
-The integration tests start PostgreSQL in a container. Without Docker, create an empty PostgreSQL 18 database and set `TEST_DATABASE=external`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`.
+Read [Before you use it with real data](SECURITY.md#before-you-use-it-with-real-data) first. Then:
+
+```sh
+echo "DATABASE_PASSWORD=choose-a-long-one" > .env
+docker compose up --build --wait
+docker compose logs app        # shows the first account and its temporary password
+```
+
+| Setting in `.env` | Meaning | Default |
+|---|---|---|
+| `DATABASE_PASSWORD` | Read only when the database is created | `local-only` |
+| `QUALITY_TIME_ZONE` | Decides on which day something happened | `Europe/Rome` |
+| `QUALITY_FIRST_ADMIN_EMAIL` | The first account | `admin@example.com` |
+| `QUALITY_FIRST_ADMIN_PASSWORD` | Its temporary password | generated |
+| `APP_PORT` | Port on this computer | `8080` |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `native` behind a reverse proxy | `none` |
+
+### Backup
+
+```sh
+docker compose exec database pg_dump -U quality -Fc -f /tmp/quality.dump quality
+docker compose cp database:/tmp/quality.dump quality.dump
+```
+
+To restore it:
+
+```sh
+docker compose cp quality.dump database:/tmp/quality.dump
+docker compose stop app
+docker compose exec database pg_restore -U quality -d quality --clean --if-exists --exit-on-error /tmp/quality.dump
+docker compose start app
+```
 
 ## How it is built
 
-```mermaid
-flowchart LR
-  B[Browser<br/>React, TypeScript] -->|same address| A[One application<br/>Java 21, Spring Boot]
-  A --> P[(PostgreSQL 18)]
-```
+| | |
+|---|---|
+| Backend | Java 21, Spring Boot 4, Spring Security, Spring Data JPA, Flyway |
+| Database | PostgreSQL 18 |
+| Frontend | React 19, TypeScript, TanStack Query, Tailwind CSS |
+| Tests | JUnit, Testcontainers, Vitest, Playwright, axe |
 
-One application serves both the pages and the API, and one database holds everything. [docs/decisions.md](docs/decisions.md) explains why.
+One application serves the pages and the API, and one database holds everything. Inside, the code is split into modules whose borders are tested.
 
-```
-backend/     Java application; database migrations in src/main/resources/db/migration
-frontend/    React pages
-docs/        Decisions
-Dockerfile   Builds the pages and the application into one image
-compose.yaml Application and database for one machine
-```
+The parts that took the most thought:
+
+- **Two people at the same moment.** A lot cannot be released while somebody reports a defect on it. The row of the lot is locked first, and tests send both requests at once. [Why a lock here and versions elsewhere](docs/decisions/0005-lock-the-lot.md)
+- **All or nothing.** A failed inspection changes four tables. A test makes the last step fail and checks that nothing remains.
+- **Rights that end at once.** Closing an account or changing a role counts from the next request. [Why there are no JWTs](docs/decisions/0004-sessions-in-the-database.md)
+- **Rules that hold without the application.** Self-approval and changes to finished records are also refused by the database. [Why twice](docs/decisions/0003-rules-in-the-database.md)
+
+Read more: [architecture and database diagram](docs/architecture.md), [decisions](docs/decisions/README.md), [security](SECURITY.md), [API description](docs/openapi.json) (OpenAPI 3.1).
+
+## Tests
+
+CI runs all of them for every change:
+
+| | |
+|---|---|
+| Unit tests | The rules without a database, and the logic of the pages |
+| Integration tests | HTTP requests to the running application on a real PostgreSQL, including every endpoint with every role and requests at the same time |
+| Browser tests | The main workflows with several people, and every page on desktop and phone, light and dark, with an accessibility check |
+| Installation | Starts the Docker images as described above, makes a backup and restores it |
+| Libraries | Known vulnerabilities of all Java and npm packages |
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
+
+## Limits
+
+- One company and one site per installation. All text is in English.
+- No attachments, no e-mail notifications, no measuring devices, no connection to other systems.
+- A lot is released or rejected as a whole.
+- Automatic accessibility checks find only part of all problems. No one has tested the pages with a screen reader.
 
 ## License
 
