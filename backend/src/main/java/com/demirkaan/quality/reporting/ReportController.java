@@ -80,7 +80,7 @@ class ReportController {
                 order by nonconformities desc, quantity_affected desc, d.code
                 """)
                 .param("start", start(from, to))
-                .param("end", startOfDay(to.plusDays(1)))
+                .param("end", end(to))
                 .param("product", productId)
                 .query(DefectCount.class)
                 .list();
@@ -98,16 +98,26 @@ class ReportController {
                 order by completed desc, p.code
                 """)
                 .param("start", start(from, to))
-                .param("end", startOfDay(to.plusDays(1)))
+                .param("end", end(to))
                 .query(InspectionCount.class)
                 .list();
     }
 
     private OffsetDateTime start(LocalDate from, LocalDate to) {
+        if (from.getYear() < 1900) {
+            throw ApiException.invalid("from", "This day is too long ago.");
+        }
         if (from.isAfter(to)) {
             throw ApiException.invalid("from", "The first day is after the last day.");
         }
         return startOfDay(from);
+    }
+
+    private OffsetDateTime end(LocalDate to) {
+        if (to.getYear() > 2200) {
+            throw ApiException.invalid("to", "This day is too far away.");
+        }
+        return startOfDay(to.plusDays(1));
     }
 
     /** Both days are days at the factory. */

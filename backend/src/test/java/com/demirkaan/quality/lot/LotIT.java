@@ -50,6 +50,24 @@ class LotIT {
     }
 
     @Test
+    void halfAPartIsRefused() {
+        String product = scenario.product().id();
+        scenario.operator()
+                .post(
+                        "/api/lots",
+                        Map.of(
+                                "lotNumber",
+                                "L-half",
+                                "productId",
+                                product,
+                                "quantity",
+                                2.5,
+                                "producedOn",
+                                "2026-12-01"))
+                .expect(400);
+    }
+
+    @Test
     void aProductOutOfUseGetsNoNewLots() {
         Answer product = scenario.product();
         scenario.engineer()

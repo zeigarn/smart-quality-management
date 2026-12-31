@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -31,20 +30,20 @@ class LoginThrottle {
     }
 
     /** Counts the attempt before the password is checked, so parallel attempts cannot slip through. */
-    synchronized boolean allow(String email, String address) {
+    synchronized boolean allow(String account, String address) {
         Instant now = clock.instant();
         if (attempts.size() > MAX_KEYS) {
             attempts.values()
                     .removeIf(times -> times.isEmpty() || times.getLast().isBefore(now.minus(WINDOW)));
         }
-        // Not "&&": both have to be counted.
-        return count("account " + email.toLowerCase(Locale.ROOT), PER_ACCOUNT, now)
-                & count("address " + address, PER_ADDRESS, now);
+        // The address comes first, and a refused one counts for no account. Otherwise one computer that sends enough
+        // wrong passwords could keep every account locked.
+        return count("address " + address, PER_ADDRESS, now) && count("account " + account, PER_ACCOUNT, now);
     }
 
     /** Takes the attempt back, because a whole shift may sign in from one address within minutes. */
-    synchronized void succeeded(String email, String address) {
-        attempts.remove("account " + email.toLowerCase(Locale.ROOT));
+    synchronized void succeeded(String account, String address) {
+        attempts.remove("account " + account);
         Deque<Instant> times = attempts.get("address " + address);
         if (times != null) {
             times.pollLast();

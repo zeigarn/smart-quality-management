@@ -61,7 +61,8 @@ class CorrectiveActionQueries {
             @Nullable String completionNote) {}
 
     private static final String FILTER = """
-            where (:q = '' or position(lower(:q) in lower('CA-' || lpad(a.number::text, 5, '0') || ' ' || a.title)) > 0)
+            where (:q = '' or position(lower(:q) in lower(
+                'CA-' || lpad(a.number::text, greatest(5, length(a.number::text)), '0') || ' ' || a.title)) > 0)
               and (cast(:status as text) is null or a.status = :status)
               and (not :open or a.status <> 'CLOSED')
             """;

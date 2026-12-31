@@ -6,6 +6,8 @@ import com.demirkaan.quality.shared.Access;
 import com.demirkaan.quality.shared.ApiException;
 import com.demirkaan.quality.shared.CurrentUser;
 import com.demirkaan.quality.shared.Role;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
@@ -24,14 +26,21 @@ class CorrectiveActionService {
     private final CorrectiveActions module;
     private final People people;
     private final AuditLog audit;
+    private final EntityManager entities;
     private final Clock clock;
 
     CorrectiveActionService(
-            CorrectiveActionRepository actions, CorrectiveActions module, People people, AuditLog audit, Clock clock) {
+            CorrectiveActionRepository actions,
+            CorrectiveActions module,
+            People people,
+            AuditLog audit,
+            EntityManager entities,
+            Clock clock) {
         this.actions = actions;
         this.module = module;
         this.people = people;
         this.audit = audit;
+        this.entities = entities;
         this.clock = clock;
     }
 
@@ -54,6 +63,8 @@ class CorrectiveActionService {
             throw ApiException.invalid("dueOn", "The due date is in the past.");
         }
         action.addTask(description, assigneeId, dueOn);
+        // The row of the action may not change. With a new version, a second click does not add the task again.
+        entities.lock(action, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         audit.record(
                 user,
                 "action.task-added",

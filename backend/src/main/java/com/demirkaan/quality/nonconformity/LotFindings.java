@@ -13,13 +13,13 @@ import org.jspecify.annotations.Nullable;
  *
  * @param inspectionsUsedAsIs rejected inspections whose parts may be used as they are, with approval
  * @param lastReworkAt when the last rework was finished
- * @param partsRemoved whether parts were scrapped or returned
+ * @param partsRemoved how many parts were scrapped or returned
  */
 public record LotFindings(
         boolean anyOpen,
         Set<UUID> inspectionsUsedAsIs,
         @Nullable Instant lastReworkAt,
-        boolean partsRemoved) {
+        long partsRemoved) {
 
     static LotFindings of(Collection<Nonconformity> all) {
         return new LotFindings(
@@ -35,7 +35,10 @@ public record LotFindings(
                         .filter(Objects::nonNull)
                         .max(Instant::compareTo)
                         .orElse(null),
-                all.stream().anyMatch(n -> isClosedAs(n, Disposition.SCRAP) || isClosedAs(n, Disposition.RETURN)));
+                all.stream()
+                        .filter(n -> isClosedAs(n, Disposition.SCRAP) || isClosedAs(n, Disposition.RETURN))
+                        .mapToLong(Nonconformity::quantityAffected)
+                        .sum());
     }
 
     private static boolean isClosedAs(Nonconformity n, Disposition disposition) {

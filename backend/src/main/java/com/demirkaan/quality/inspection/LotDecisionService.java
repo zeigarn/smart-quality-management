@@ -68,7 +68,7 @@ class LotDecisionService {
                 .orElse(null);
         LotFindings findings = nonconformities.findings(lot.id());
         return new Check(
-                ReleaseRules.againstRelease(inProgress, last, findings),
+                ReleaseRules.againstRelease(lot.quantity(), inProgress, last, findings),
                 ReleaseRules.againstRejection(inProgress, findings));
     }
 

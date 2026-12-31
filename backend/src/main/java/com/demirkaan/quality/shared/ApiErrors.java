@@ -1,12 +1,13 @@
 package com.demirkaan.quality.shared;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PSQLException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -45,12 +46,19 @@ class ApiErrors extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
-    ResponseEntity<ProblemDetail> handle(OptimisticLockingFailureException e) {
+    ResponseEntity<ProblemDetail> handle(ConcurrencyFailureException e) {
         return handle(ApiException.stale());
     }
 
     @ExceptionHandler
     ResponseEntity<ProblemDetail> handle(DataIntegrityViolationException e) {
+        if (isUnusableValue(e)) {
+            return ResponseEntity.badRequest()
+                    .body(problem(
+                            HttpStatus.BAD_REQUEST,
+                            "invalid",
+                            "A value cannot be saved. Look for unusual characters and very large numbers."));
+        }
         String constraint = constraintName(e);
         String message = constraint == null ? null : CONSTRAINTS.get(constraint);
         if (message == null) {
@@ -60,6 +68,18 @@ class ApiErrors extends ResponseEntityExceptionHandler {
                     .body(problem(HttpStatus.INTERNAL_SERVER_ERROR, "internal", "The server could not save this."));
         }
         return handle(ApiException.conflict("duplicate", message));
+    }
+
+    /** Class 22 of the SQL standard: a zero byte in a text, or a number or date that is out of range. */
+    private static boolean isUnusableValue(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql
+                    && sql.getSQLState() != null
+                    && sql.getSQLState().startsWith("22")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static @Nullable String constraintName(Throwable e) {

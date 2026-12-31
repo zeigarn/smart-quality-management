@@ -157,4 +157,17 @@ class SessionIT {
                 .isEqualTo("must not be blank");
         client.post("/api/session", "{not json").expect(400);
     }
+
+    @Test
+    void unusableAndHugeRequestsAreRefusedWithoutAnError() {
+        ApiClient visitor = users.signedOut("x@example.test");
+        visitor.post("/api/session", Map.of("email", "a\u0000", "password", "x"))
+                .expect(400, "invalid");
+        String huge = "{\"email\": \"" + "a".repeat(3_000_000) + "\"}";
+        assertThat(visitor.post("/api/session", huge).status()).isEqualTo(413);
+        ApiClient engineer = users.the(Role.ENGINEER);
+        engineer.get("/api/lots?q=%00").expect(400, "invalid");
+        engineer.get("/api/reports/defects?from=2026-01-01&to=%2B999999999-12-31")
+                .expect(400, "invalid");
+    }
 }

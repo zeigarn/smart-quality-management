@@ -31,6 +31,7 @@ Questions for a real company would be:
 | Write inspection plans, products and defect types | | ✓ | ✓ | |
 | Release an inspection plan | | | ✓ | |
 | Decide about defective parts | | ✓ | ✓ | |
+| Cancel a report that was a mistake | | ✓, only the own report | ✓ | |
 | Approve "use as is" | | | ✓, but not the own decision | |
 | Release or reject a lot | | ✓ | ✓ | |
 | Lead corrective actions | | ✓ | ✓ | |
@@ -56,11 +57,14 @@ stateDiagram-v2
 
 An inspection that finds a value outside its limits rejects the lot. The nonconformity and the hold are part of the same step.
 
+While an inspection is in progress, a typing mistake can be corrected. The old and the new value go into the audit log. An inspection with a value outside its limits cannot be cancelled, because that would be a way around the decision.
+
 A lot can be **released** when all of this is true:
 
 - No inspection is in progress and no nonconformity is open.
 - The last completed inspection accepted the lot. The exception is a rejected inspection whose own nonconformity was closed with an approved "use as is".
 - If parts were reworked, the last inspection started after that.
+- Some parts are left. If all of them were scrapped or returned, the lot can only be rejected.
 
 A lot can be **rejected** when nothing is open and a nonconformity was closed with the decision to scrap or return parts.
 

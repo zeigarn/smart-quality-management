@@ -5,6 +5,7 @@ import com.demirkaan.quality.correctiveaction.CorrectiveActions;
 import com.demirkaan.quality.shared.Access;
 import com.demirkaan.quality.shared.ApiException;
 import com.demirkaan.quality.shared.CurrentUser;
+import com.demirkaan.quality.shared.Role;
 import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;
@@ -69,9 +70,14 @@ class NonconformityService {
         audit.record(user, "nonconformity.closed", TYPE, id, Map.of("note", note));
     }
 
+    /** A manager, or an engineer who reported it. Otherwise one engineer could cancel a finding and release the lot. */
     @Access.EngineerOrManager
     public void cancel(CurrentUser user, UUID id, String note, int version) {
-        find(id, version).cancel(note, user.id(), clock.instant());
+        Nonconformity nonconformity = find(id, version);
+        if (user.role() != Role.MANAGER && !user.id().equals(nonconformity.reportedBy())) {
+            throw ApiException.forbidden("not-your-report", "Only a manager can cancel the report of someone else.");
+        }
+        nonconformity.cancel(note, user.id(), clock.instant());
         audit.record(user, "nonconformity.cancelled", TYPE, id, Map.of("note", note));
     }
 

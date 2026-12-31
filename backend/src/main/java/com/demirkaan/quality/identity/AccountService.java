@@ -35,10 +35,12 @@ class AccountService {
      * Not one transaction on purpose: checking a password is slow, and a database connection must not wait for it.
      */
     User signIn(String email, String password, String address) {
-        if (!throttle.allow(email, address)) {
+        Optional<User> user = users.findByEmail(email);
+        // The id, because the database decides which spellings are the same address.
+        String account = user.map(known -> known.id().toString()).orElse(email);
+        if (!throttle.allow(account, address)) {
             throw ApiException.tooManyRequests("Too many attempts. Try again in 15 minutes.");
         }
-        Optional<User> user = users.findByEmail(email);
         boolean correct =
                 passwords.matches(password, user.map(User::passwordHash).orElse(null));
         if (!correct || !user.get().active()) {
@@ -46,7 +48,7 @@ class AccountService {
             // The same answer in every case, so nobody learns which addresses have an account.
             throw ApiException.unauthorized("bad-credentials", "The e-mail address or the password is wrong.");
         }
-        throttle.succeeded(email, address);
+        throttle.succeeded(account, address);
         record(user.get(), "session.started");
         return user.get();
     }
@@ -57,8 +59,9 @@ class AccountService {
 
     /** Ends all sessions of the user. The caller renews the one that is in use. */
     User changePassword(CurrentUser current, String oldPassword, String newPassword) {
-        String address = "password change " + current.id();
-        if (!throttle.allow(current.email(), address)) {
+        String account = current.id().toString();
+        String address = "password change " + account;
+        if (!throttle.allow(account, address)) {
             throw ApiException.tooManyRequests("Too many attempts. Try again in 15 minutes.");
         }
         User before = users.findById(current.id()).orElseThrow();
@@ -68,7 +71,7 @@ class AccountService {
         if (oldPassword.equals(newPassword)) {
             throw ApiException.invalid("newPassword", "Choose a password that you have not used here before.");
         }
-        throttle.succeeded(current.email(), address);
+        throttle.succeeded(account, address);
         String hash = passwords.hash(newPassword);
         return transaction.execute(status -> {
             User user = users.findById(current.id()).orElseThrow();

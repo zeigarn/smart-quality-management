@@ -121,11 +121,11 @@ class NonconformityTest {
     void theFindingsOfALotAreSummedUpForItsRelease() {
         UUID inspection = UUID.randomUUID();
         Nonconformity usedAsIs = in(NonconformityStatus.AWAITING_APPROVAL, inspection);
-        assertThat(LotFindings.of(List.of(usedAsIs))).isEqualTo(new LotFindings(true, Set.of(), null, false));
+        assertThat(LotFindings.of(List.of(usedAsIs))).isEqualTo(new LotFindings(true, Set.of(), null, 0));
         usedAsIs.approve(MANAGER, NOW);
         usedAsIs.close("done", ENGINEER, NOW);
         assertThat(LotFindings.of(List.of(
                         usedAsIs, in(NonconformityStatus.CLOSED, null), in(NonconformityStatus.CANCELLED, null))))
-                .isEqualTo(new LotFindings(false, Set.of(inspection), NOW, false));
+                .isEqualTo(new LotFindings(false, Set.of(inspection), NOW, 0));
     }
 }

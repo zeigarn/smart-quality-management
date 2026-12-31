@@ -148,6 +148,14 @@ class Nonconformity {
         return inspectionId;
     }
 
+    int quantityAffected() {
+        return quantityAffected;
+    }
+
+    UUID reportedBy() {
+        return reportedBy;
+    }
+
     NonconformityStatus status() {
         return status;
     }

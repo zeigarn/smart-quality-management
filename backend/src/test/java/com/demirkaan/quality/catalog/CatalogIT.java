@@ -104,6 +104,19 @@ class CatalogIT {
         putPlan(draft, Scenario.CHARACTERISTICS).expect(409, "stale");
     }
 
+    @RepeatedTest(10)
+    void savingTheSameDraftTwiceAtTheSameMomentIsNoticedToo() {
+        String product = scenario.product().id();
+        Answer draft = scenario.engineer()
+                .post("/api/products/" + product + "/plans", null)
+                .expect(201);
+        Map<String, Object> body = Map.of("characteristics", Scenario.CHARACTERISTICS, "version", draft.version());
+        List<Integer> answers = Concurrently.run(
+                () -> scenario.engineer().put("/api/plans/" + draft.id(), body).status(),
+                () -> scenario.manager().put("/api/plans/" + draft.id(), body).status());
+        assertThat(answers).containsExactlyInAnyOrder(200, 409);
+    }
+
     @Test
     void theLinesOfAPlanAreChecked() {
         Answer draft = scenario.draft(scenario.product().id());

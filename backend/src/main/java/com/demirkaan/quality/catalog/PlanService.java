@@ -66,7 +66,7 @@ class PlanService {
 
     @Access.EngineerOrManager
     public InspectionPlan updateDraft(CurrentUser user, UUID id, List<CharacteristicInput> inputs, int version) {
-        InspectionPlan plan = find(id, version);
+        InspectionPlan plan = lock(id, version);
         plan.clear();
         // Deletes the old rows first. Otherwise the new ones would collide with them on the position.
         plans.flush();
@@ -74,7 +74,7 @@ class PlanService {
                 .mapToObj(i -> inputs.get(i).checked(i))
                 .toList());
         // The rows of the plan itself did not change, but two people editing its lines must still notice each other.
-        entities.lock(plan, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        entities.lock(plan, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         audit.record(user, "plan.updated", "plan", id, Map.of("characteristics", inputs.size()));
         plans.flush();
         return plan;
@@ -82,7 +82,7 @@ class PlanService {
 
     @Access.Manager
     public InspectionPlan release(CurrentUser user, UUID id, int version) {
-        InspectionPlan plan = find(id, version);
+        InspectionPlan plan = lock(id, version);
         Product product = products.lock(plan.productId()).orElseThrow();
         plan.requireDraft();
         plans.findByProductIdAndStatus(plan.productId(), PlanStatus.RELEASED).ifPresent(InspectionPlan::retire);
@@ -93,8 +93,9 @@ class PlanService {
         return plans.saveAndFlush(plan);
     }
 
-    private InspectionPlan find(UUID id, int version) {
-        InspectionPlan plan = plans.findById(id).orElseThrow(() -> ApiException.notFound("The inspection plan"));
+    /** With a lock, because two people who replace the lines at the same moment would wait for each other forever. */
+    private InspectionPlan lock(UUID id, int version) {
+        InspectionPlan plan = plans.lock(id).orElseThrow(() -> ApiException.notFound("The inspection plan"));
         if (plan.version() != version) {
             throw ApiException.stale();
         }

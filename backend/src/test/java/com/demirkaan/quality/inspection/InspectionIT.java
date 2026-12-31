@@ -176,6 +176,35 @@ class InspectionIT {
     }
 
     @Test
+    void aBadValueCannotDisappearByCancelling() {
+        Answer measured = scenario.measured(scenario.lot().id(), false);
+        scenario.manager()
+                .post(
+                        "/api/inspections/" + inspectionId(measured) + "/cancel",
+                        Map.of("reason", "Changed my mind", "version", version(measured)))
+                .expect(409, "nonconforming-values");
+    }
+
+    @Test
+    void aCorrectedValueStaysInTheAuditLog() {
+        Answer measured = scenario.measured(scenario.lot().id(), false);
+        save(measured, scenario.values(measured, 20.0, 20.01, true)).expect(200);
+        String changes =
+                jdbc.sql("""
+                        select details ->> 'changes' from audit_event
+                        where entity_id = ?::uuid and action = 'inspection.corrected'
+                        """).param(inspectionId(measured)).query(String.class).single();
+        assertThat(changes).endsWith(", sample 2: 20.05, now 20.01").doesNotContain("sample 1");
+    }
+
+    @Test
+    void aReportWithoutABadValueIsRefused() {
+        Answer measured = scenario.measured(scenario.lot().id(), true);
+        complete(measured, Map.of("version", version(measured), "nonconformity", scenario.report()))
+                .expect(409, "nothing-found");
+    }
+
+    @Test
     void aLotNeedsAReleasedPlanOfItsProduct() {
         String product = scenario.product().id();
         scenario.draft(product);

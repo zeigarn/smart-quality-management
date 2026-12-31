@@ -49,7 +49,7 @@ class ReportIT {
         scenario.settled(scenario.rejected(lot), "REWORK");
         scenario.accepted(lot);
         Answer mistake = scenario.reported(lot);
-        scenario.engineer()
+        scenario.manager()
                 .post(
                         "/api/nonconformities/" + mistake.id() + "/cancel",
                         Map.of("note", "Mistake", "version", mistake.version()))

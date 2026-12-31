@@ -986,6 +986,8 @@ export interface components {
             quantityAffected: number;
             /** Format: date-time */
             reportedAt: string;
+            /** Format: uuid */
+            reportedBy: string;
             reportedByName: string;
             /** @enum {string} */
             severity: "MINOR" | "MAJOR" | "CRITICAL";

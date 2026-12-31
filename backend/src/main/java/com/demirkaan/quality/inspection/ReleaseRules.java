@@ -17,8 +17,12 @@ final class ReleaseRules {
 
     /** @return what stands in the way. Empty if the lot can be released */
     static List<String> againstRelease(
-            boolean inspectionInProgress, @Nullable LastInspection last, LotFindings findings) {
+            int quantity, boolean inspectionInProgress, @Nullable LastInspection last, LotFindings findings) {
         List<String> reasons = unfinished(inspectionInProgress, findings);
+        if (findings.partsRemoved() >= quantity) {
+            reasons.add("All parts were scrapped or returned, so nothing is left to release. Reject the lot.");
+            return reasons;
+        }
         if (last == null) {
             reasons.add("The lot has not been inspected yet.");
             return reasons;
@@ -37,7 +41,7 @@ final class ReleaseRules {
     /** @return what stands in the way. Empty if the lot can be rejected */
     static List<String> againstRejection(boolean inspectionInProgress, LotFindings findings) {
         List<String> reasons = unfinished(inspectionInProgress, findings);
-        if (!findings.partsRemoved()) {
+        if (findings.partsRemoved() == 0) {
             reasons.add("There is no closed nonconformity with the decision to scrap or return parts.");
         }
         return reasons;

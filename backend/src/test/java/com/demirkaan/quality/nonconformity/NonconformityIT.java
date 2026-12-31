@@ -112,7 +112,8 @@ class NonconformityIT {
         String path = "/api/nonconformities/" + reported.id() + "/cancel";
         Map<String, Object> body = Map.of("note", "Wrong lot", "version", reported.version());
         scenario.operator().post(path, body).expect(403);
-        scenario.engineer().post(path, body).expect(200);
+        scenario.engineer().post(path, body).expect(403, "not-your-report");
+        scenario.manager().post(path, body).expect(200);
         scenario.release(scenario.engineer(), lot).expect(204);
     }
 
@@ -124,6 +125,42 @@ class NonconformityIT {
                         "/api/nonconformities/" + found.id() + "/cancel",
                         Map.of("note", "I do not like it", "version", found.version()))
                 .expect(409, "wrong-state");
+    }
+
+    @Test
+    void anEngineerCanCancelTheOwnReport() {
+        Answer own = scenario.engineer()
+                .post("/api/nonconformities", Map.of("lotId", scenario.lot().id(), "report", scenario.report()))
+                .expect(201);
+        scenario.engineer()
+                .post(
+                        "/api/nonconformities/" + own.id() + "/cancel",
+                        Map.of("note", "Dirt, not a scratch", "version", own.version()))
+                .expect(200);
+    }
+
+    @Test
+    void aLotWhosePartsAreAllScrappedCannotBeReleased() {
+        String lot = scenario.lot().id();
+        scenario.accepted(lot);
+        Map<String, Object> report = new HashMap<>(scenario.report());
+        report.put("quantityAffected", 100);
+        Answer all = scenario.operator()
+                .post("/api/nonconformities", Map.of("lotId", lot, "report", report))
+                .expect(201);
+        scenario.settled(all, "SCRAP");
+        scenario.release(scenario.engineer(), lot).expect(409, "not-ready");
+    }
+
+    @Test
+    void aNumberWithMoreThanFiveDigitsIsFound() {
+        Answer reported = scenario.reported(scenario.lot().id());
+        long number = 1_000_000 + System.nanoTime() % 1_000_000_000L;
+        jdbc.sql("update nonconformity set number = ? where id = ?::uuid")
+                .params(number, reported.id())
+                .update();
+        Answer found = scenario.engineer().get("/api/nonconformities?q=NC-" + number);
+        assertThat(found.body().at("/total").asInt()).isEqualTo(1);
     }
 
     @Test

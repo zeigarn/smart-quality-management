@@ -5,6 +5,7 @@ import com.demirkaan.quality.catalog.Catalog;
 import com.demirkaan.quality.catalog.CharacteristicDetails;
 import com.demirkaan.quality.catalog.PlanDetails;
 import com.demirkaan.quality.inspection.MeasurementRepository.Count;
+import com.demirkaan.quality.inspection.MeasurementRepository.MeasurementView;
 import com.demirkaan.quality.lot.LotInfo;
 import com.demirkaan.quality.lot.Lots;
 import com.demirkaan.quality.nonconformity.Nonconformities;
@@ -12,7 +13,10 @@ import com.demirkaan.quality.nonconformity.NonconformityReport;
 import com.demirkaan.quality.shared.Access;
 import com.demirkaan.quality.shared.ApiException;
 import com.demirkaan.quality.shared.CurrentUser;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -81,8 +85,43 @@ class InspectionService {
                 throw ApiException.invalid("measurements", "There are two values for the same sample.");
             }
         }
-        measurements.replace(id, catalog.plan(inspection.planId()), values, user.id());
+        PlanDetails plan = catalog.plan(inspection.planId());
+        List<String> corrections = corrections(plan, measurements.list(id), values);
+        measurements.replace(id, plan, values, user.id());
         inspections.touch(id);
+        if (!corrections.isEmpty()) {
+            audit.record(
+                    user, "inspection.corrected", "inspection", id, Map.of("changes", String.join("; ", corrections)));
+        }
+    }
+
+    /** Values that were saved before and are different now. A first entry is no correction. */
+    private static List<String> corrections(
+            PlanDetails plan, List<MeasurementView> before, List<MeasurementInput> values) {
+        Map<String, MeasurementInput> after = new HashMap<>();
+        values.forEach(value -> after.put(value.characteristicId() + "/" + value.sampleNo(), value));
+        List<String> corrections = new ArrayList<>();
+        for (CharacteristicDetails characteristic : plan.characteristics()) {
+            for (MeasurementView old : before) {
+                if (old.characteristicId().equals(characteristic.id())) {
+                    MeasurementInput now = after.get(old.characteristicId() + "/" + old.sampleNo());
+                    String from = text(old.numericValue(), old.attributeOk());
+                    String to = now == null ? "removed" : text(now.numericValue(), now.attributeOk());
+                    if (!from.equals(to)) {
+                        corrections.add(
+                                "%s, sample %d: %s, now %s".formatted(characteristic.name(), old.sampleNo(), from, to));
+                    }
+                }
+            }
+        }
+        return corrections;
+    }
+
+    private static String text(@Nullable BigDecimal number, @Nullable Boolean ok) {
+        if (number != null) {
+            return number.stripTrailingZeros().toPlainString();
+        }
+        return Boolean.TRUE.equals(ok) ? "OK" : "not OK";
     }
 
     /**
@@ -109,6 +148,9 @@ class InspectionService {
                     "nonconformity-required",
                     "%d values do not conform. Describe the nonconformity.".formatted(count.nonconforming()));
         }
+        if (result == InspectionResult.ACCEPTED && report != null) {
+            throw ApiException.conflict("nothing-found", "All values conform, so there is no nonconformity to report.");
+        }
         inspection.complete(result, user.id(), clock.instant());
         inspections.flush();
         audit.record(
@@ -117,14 +159,24 @@ class InspectionService {
                 "inspection",
                 id,
                 Map.of("result", result, "nonconformingValues", count.nonconforming()));
-        if (result == InspectionResult.REJECTED && report != null) {
+        if (report != null) {
             nonconformities.open(user, inspection.lotId(), id, report);
         }
     }
 
     @Access.EngineerOrManager
     public void cancel(CurrentUser user, UUID id, String reason, int version) {
-        lock(id, version).cancel(reason, user.id(), clock.instant());
+        Inspection inspection = lock(id, version);
+        inspection.requireInProgress();
+        // Otherwise cancelling would be a way around the nonconformity and its decision.
+        long nonconforming = measurements.count(id).nonconforming();
+        if (nonconforming > 0) {
+            throw ApiException.conflict(
+                    "nonconforming-values",
+                    "%d saved values do not conform. Complete the inspection, so that they get a decision."
+                            .formatted(nonconforming));
+        }
+        inspection.cancel(reason, user.id(), clock.instant());
         audit.record(user, "inspection.cancelled", "inspection", id, Map.of("reason", reason));
     }
 

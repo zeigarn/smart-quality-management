@@ -38,6 +38,7 @@ class NonconformityQueries {
             @Nullable Instant decidedAt,
             @Nullable String approvedByName,
             @Nullable Instant approvedAt,
+            UUID reportedBy,
             String reportedByName,
             Instant reportedAt,
             @Nullable String closedByName,
@@ -77,7 +78,7 @@ class NonconformityQueries {
             left join corrective_action a on a.id = n.corrective_action_id
             """;
     private static final String WHERE = """
-            where (:q = '' or position(lower(:q) in lower('NC-' || lpad(n.number::text, 5, '0') || ' ' || l.lot_number
+            where (:q = '' or position(lower(:q) in lower('NC-' || lpad(n.number::text, greatest(5, length(n.number::text)), '0') || ' ' || l.lot_number
                               || ' ' || p.code || ' ' || p.name || ' ' || n.description)) > 0)
               and (cast(:status as text) is null or n.status = :status)
               and (not :open or n.status not in ('CLOSED', 'CANCELLED'))

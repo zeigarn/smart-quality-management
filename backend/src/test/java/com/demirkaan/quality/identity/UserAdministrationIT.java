@@ -67,6 +67,14 @@ class UserAdministrationIT {
     }
 
     @Test
+    void anAdministratorCannotResetTheOwnPassword() {
+        ApiClient admin = users.the(Role.ADMIN);
+        String id = admin.get("/api/me").id();
+        admin.post("/api/users/" + id + "/password-reset", Map.of("version", 0)).expect(409);
+        admin.get("/api/me").expect(200);
+    }
+
+    @Test
     void theSecondOfTwoEditsIsRefused() {
         String id = create("edit-" + TestUsers.unique() + "@example.test", Role.OPERATOR)
                 .expect(201)

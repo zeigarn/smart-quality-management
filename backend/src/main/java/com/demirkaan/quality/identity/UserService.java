@@ -51,16 +51,25 @@ class UserService {
         }
         Map<String, Object> before = describe(user);
         user.update(fullName, role, active);
-        audit.record(admin, "user.updated", "user", id, Map.of("before", before, "after", describe(user)));
+        audit.record(
+                admin,
+                "user.updated",
+                "user",
+                id,
+                Map.of("account", user.email(), "before", before, "after", describe(user)));
         return users.saveAndFlush(user);
     }
 
     @Transactional
     public NewPassword resetPassword(CurrentUser admin, UUID id, int version) {
+        // It would end the session of the administrator before the new password can be read.
+        if (admin.id().equals(id)) {
+            throw ApiException.conflict("own-password", "Choose your own password on the page “Password”.");
+        }
         User user = find(id, version);
         String password = passwords.temporary();
         user.setPassword(passwords.hash(password), true);
-        audit.record(admin, "user.password-reset", "user", id, Map.of());
+        audit.record(admin, "user.password-reset", "user", id, Map.of("account", user.email()));
         return new NewPassword(users.saveAndFlush(user), password);
     }
 

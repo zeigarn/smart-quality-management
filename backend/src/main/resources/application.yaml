@@ -17,6 +17,10 @@ spring:
     # The pages are in English, so the messages are too, whatever language the computer or the browser has.
     locale: en
     locale-resolver: fixed
+  jackson:
+    deserialization:
+      # 2.5 parts are a mistake, not 2 parts.
+      accept-float-as-int: false
   mvc:
     problemdetails:
       enabled: true

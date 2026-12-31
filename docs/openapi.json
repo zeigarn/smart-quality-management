@@ -789,6 +789,10 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "reportedBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "reportedByName" : {
             "type" : "string"
           },
@@ -805,7 +809,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "approvedAt", "approvedByName", "closedAt", "closedByName", "closingNote", "correctiveActionId", "correctiveActionNumber", "correctiveActionTitle", "decidedAt", "decidedBy", "decidedByName", "defectTypeCode", "defectTypeName", "description", "disposition", "dispositionReason", "id", "inspectionId", "lotId", "lotNumber", "number", "productCode", "productName", "quantityAffected", "reportedAt", "reportedByName", "severity", "status", "version" ],
+        "required" : [ "approvedAt", "approvedByName", "closedAt", "closedByName", "closingNote", "correctiveActionId", "correctiveActionNumber", "correctiveActionTitle", "decidedAt", "decidedBy", "decidedByName", "defectTypeCode", "defectTypeName", "description", "disposition", "dispositionReason", "id", "inspectionId", "lotId", "lotNumber", "number", "productCode", "productName", "quantityAffected", "reportedAt", "reportedBy", "reportedByName", "severity", "status", "version" ],
         "type" : "object"
       },
       "OpenAction" : {

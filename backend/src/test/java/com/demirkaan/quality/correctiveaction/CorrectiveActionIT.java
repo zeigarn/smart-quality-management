@@ -148,6 +148,20 @@ class CorrectiveActionIT {
                 .expect(403);
     }
 
+    @Test
+    void clickingTwiceAddsATaskOnce() {
+        ApiClient assignee = users.another(Role.OPERATOR);
+        Answer action = task(cause(open(scenario.engineer())), assignee);
+        task(action, assignee);
+        assertThatThrownBy(() -> task(action, assignee)).hasMessageContaining("stale");
+        assertThat(scenario.operator()
+                        .get("/api/corrective-actions/" + action.id())
+                        .body()
+                        .at("/tasks")
+                        .size())
+                .isEqualTo(2);
+    }
+
     /** Without the lock, each would see the other task as open, and the action would never reach its verification. */
     @RepeatedTest(10)
     void completingTheLastTwoTasksAtTheSameMomentStartsTheVerification() {

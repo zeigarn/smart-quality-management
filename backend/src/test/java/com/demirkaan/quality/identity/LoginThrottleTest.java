@@ -26,7 +26,7 @@ class LoginThrottleTest {
         for (int i = 0; i < LoginThrottle.PER_ACCOUNT; i++) {
             use("ada@example.test", "10.0.0." + i, 1);
         }
-        assertThat(throttle.allow("ADA@example.test", "10.0.1.1")).isFalse();
+        assertThat(throttle.allow("ada@example.test", "10.0.1.1")).isFalse();
         assertThat(throttle.allow("bob@example.test", "10.0.1.1")).isTrue();
     }
 
@@ -36,6 +36,17 @@ class LoginThrottleTest {
             use("user" + i + "@example.test", "10.0.0.1", 1);
         }
         assertThat(throttle.allow("another@example.test", "10.0.0.1")).isFalse();
+    }
+
+    @Test
+    void aRefusedAddressCannotLockTheAccountsOfOthers() {
+        for (int i = 0; i < LoginThrottle.PER_ADDRESS; i++) {
+            use("user" + i + "@example.test", "10.0.0.1", 1);
+        }
+        for (int i = 0; i < 2 * LoginThrottle.PER_ACCOUNT; i++) {
+            assertThat(throttle.allow("ada@example.test", "10.0.0.1")).isFalse();
+        }
+        assertThat(throttle.allow("ada@example.test", "10.0.0.2")).isTrue();
     }
 
     @Test
