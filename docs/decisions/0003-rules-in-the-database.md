@@ -7,6 +7,7 @@
 - A lot has at most one inspection in progress, and a product has at most one released plan (partial unique indexes).
 - The plan of an inspection belongs to the product of the lot (foreign keys over two columns).
 - Whoever decided "use as is" is not the one who approved it (check constraint).
+- The parts that were scrapped or returned are never more than the lot has (a trigger that locks the lot).
 - Released plans, finished inspections, closed nonconformities and the audit log do not change (triggers).
 
 Hibernate never changes the schema. At start-up it only checks that the classes match the tables.

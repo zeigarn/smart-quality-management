@@ -1,6 +1,6 @@
 # 5. Lock the lot, and count versions for the rest
 
-**Decision.** Everything that can change whether a lot may be released first locks the row of the lot (`select … for update`): starting and completing an inspection, reporting a nonconformity, releasing and rejecting. Every other change sends the version it was based on, and is refused with status 409 if the record has changed since.
+**Decision.** Everything that can change whether a lot may be released first locks the row of the lot (`select … for update`): measuring, starting and completing an inspection, reporting and closing a nonconformity, releasing and rejecting. Every other change sends the version it was based on, and is refused with status 409 if the record has changed since.
 
 **Why.** These are two different problems.
 

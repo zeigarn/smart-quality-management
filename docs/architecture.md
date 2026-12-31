@@ -93,6 +93,8 @@ erDiagram
     bigint number UK
     text status
     text disposition
+    int quantity_affected
+    int quantity_removed "in total not more than the lot"
     uuid decided_by FK
     uuid approved_by FK "not decided_by"
     int version
@@ -153,10 +155,13 @@ If any step fails, none of it is saved. `AtomicityIT` makes the last step fail a
 | Two people start an inspection of one lot | Lock on the lot, then a unique index | 409 |
 | Two managers approve the same decision | Version | 409, "someone else changed this record" |
 | A value is saved while the inspection is completed | Version, then a trigger that waits | 409 |
+| Two people save measurements one right after the other | Each answer is read before the lock on the lot ends | 409, because the first one never gets the version of the second |
+| A record is read while someone changes it | One snapshot for all queries (`REPEATABLE READ`) | The state before or after, never a mixture |
+| Two decisions remove parts of the same lot | Lock on the lot, then a trigger that adds up the parts | 409, with the question how many parts are the same |
 | The last two tasks are completed together | Lock on the corrective action | Both are saved, and the action moves on once |
 | Two administrators remove each other's role | Lock on the administrators | 409, because one has to remain |
 
-Each row has a test that sends the requests at the same time. As a check of the tests, the locks, the version and the index were removed one after the other, and each time at least one test failed.
+Each row has a test that sends the requests at the same time, or stops one of them at the worst moment. As a check of the tests, the locks, the version and the index were removed one after the other, and each time at least one test failed.
 
 ## Errors
 
@@ -181,7 +186,7 @@ The look is made for a workshop: one accent colour, the blue that toolmakers use
 Three rules protect what a person has typed:
 
 - A form keeps the version of the record it was opened with. If someone else has changed the record, saving is refused, and the form offers to load the new values.
-- Two people can measure the same lot. If the other one has saved first, saving is refused until their values are loaded. What this person typed and has not saved yet stays in its fields.
+- Two people can measure the same lot. If the other one has saved first, saving is refused until their values are loaded. Each unsaved value is kept with the saved value it started from and its version, also in the draft that survives leaving the page. So a three-way merge is possible: a field that only one of them has changed gets that value, and for a field that both have changed the page shows both values and waits for a decision. See [`draft.ts`](../frontend/src/pages/draft.ts).
 - When a session ends, the sign-in form opens above the page, so nothing on it is lost.
 
 The pages hide what a role cannot do. That is only a convenience: the server checks every request itself.

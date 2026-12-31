@@ -57,7 +57,7 @@ stateDiagram-v2
 
 An inspection that finds a value outside its limits rejects the lot. The nonconformity and the hold are part of the same step.
 
-While an inspection is in progress, a typing mistake can be corrected. The old and the new value go into the audit log. An inspection with a value outside its limits cannot be cancelled, because that would be a way around the decision.
+While an inspection is in progress, a typing mistake can be corrected. The first value, its author and every correction go into the audit log. An inspection with a value outside its limits cannot be cancelled, because that would be a way around the decision.
 
 A lot can be **released** when all of this is true:
 
@@ -65,6 +65,8 @@ A lot can be **released** when all of this is true:
 - The last completed inspection accepted the lot. The exception is a rejected inspection whose own nonconformity was closed with an approved "use as is".
 - If parts were reworked, the last inspection started after that.
 - Some parts are left. If all of them were scrapped or returned, the lot can only be rejected.
+
+An open **corrective action** does not stop the release. It is about the next lots: finding a cause and checking the effect can take weeks, and what happens to the parts of this lot is decided in the nonconformity.
 
 A lot can be **rejected** when nothing is open and a nonconformity was closed with the decision to scrap or return parts.
 
@@ -85,6 +87,10 @@ stateDiagram-v2
 ```
 
 Only a report by hand can be cancelled. What an inspection measured is a fact and needs a decision.
+
+**Parts affected** says how many parts have this defect. A part can have two defects, so the numbers of two nonconformities may include the same part, and their sum can be larger than the lot. The report by defect type adds them up in the same way.
+
+**Parts removed** says how many parts left the lot when a scrap or return was carried out. Here each part counts once, and the total can never exceed the lot. If parts of the lot were removed before, the application cannot know whether they are the same ones. So it asks the person who closes the nonconformity how many of its parts were already gone.
 
 ## A corrective action
 
