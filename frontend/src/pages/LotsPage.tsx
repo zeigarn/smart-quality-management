@@ -3,8 +3,20 @@ import { Link } from 'react-router'
 import { api, data } from '../api/client'
 import { formatDate } from '../format'
 import { lotStatuses, type LotStatus } from '../labels'
-import { buttonClass, Input, options, Select } from '../ui/form'
-import { DataTable, FilterBar, Loaded, NoMatch, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+import { buttonClass, Select } from '../ui/form'
+import {
+  DataTable,
+  FilterBar,
+  Loaded,
+  NoMatch,
+  PageTitle,
+  Pages,
+  Panel,
+  Search,
+  StatusFilter,
+  TextLink,
+  useFilters,
+} from '../ui/layout'
 import { LotTag } from '../ui/tag'
 import { useProducts } from './queries'
 
@@ -30,23 +42,7 @@ export function LotsPage() {
         </Link>
       </PageTitle>
       <FilterBar>
-        <Input
-          label="Search"
-          name="q"
-          type="search"
-          placeholder="Lot number or product"
-          value={query.q}
-          onChange={(e) => filters.set('q', e.target.value)}
-        />
-        <Select
-          label="Status"
-          name="status"
-          value={filters.get('status')}
-          onChange={(e) => filters.set('status', e.target.value)}
-        >
-          <option value="">All</option>
-          {options(lotStatuses)}
-        </Select>
+        <Search filters={filters} placeholder="Lot number or product" />
         <Select
           label="Product"
           name="product"
@@ -60,6 +56,7 @@ export function LotsPage() {
             </option>
           ))}
         </Select>
+        <StatusFilter filters={filters} labels={lotStatuses} />
       </FilterBar>
       <Panel>
         <Loaded query={lots}>
@@ -76,7 +73,11 @@ export function LotsPage() {
                     {
                       name: 'Lot',
                       oneLine: true,
-                      cell: (lot) => <TextLink to={`/lots/${lot.id}`}>{lot.lotNumber}</TextLink>,
+                      cell: (lot) => (
+                        <TextLink row to={`/lots/${lot.id}`}>
+                          {lot.lotNumber}
+                        </TextLink>
+                      ),
                     },
                     { name: 'Product', cell: (lot) => `${lot.productCode} ${lot.productName}` },
                     { name: 'Produced', oneLine: true, cell: (lot) => formatDate(lot.producedOn) },

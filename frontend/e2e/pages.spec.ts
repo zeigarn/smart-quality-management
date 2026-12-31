@@ -62,12 +62,36 @@ const PAGES: [string, Account, (page: Page) => Promise<void>][] = [
   ['audit-log', 'manager', go('/audit-log')],
   ['password', 'operator', go('/account')],
   ['not-found', 'operator', go('/users')],
+  [
+    'report-defect',
+    'operator',
+    async (page) => {
+      await first('/lots?q=26-1210', /26-1210/)(page)
+      await page.getByRole('button', { name: 'Report a defect' }).click()
+      await page.getByRole('button', { name: 'Report defect' }).click()
+      await expect(page.getByLabel('Parts affected')).toBeFocused()
+    },
+  ],
+  ['no-match', 'engineer', go('/lots?q=nothing-like-this')],
+  [
+    'account-change',
+    'admin',
+    async (page) => {
+      await page.goto('/users')
+      await page.getByRole('button', { name: 'Change Olga Fabbri' }).click()
+    },
+  ],
 ]
 
-const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } }
+const SIZES = {
+  desktop: { width: 1280, height: 800 },
+  tablet: { width: 820, height: 1180 },
+  phone: { width: 375, height: 812 },
+}
 
 for (const [size, viewport] of Object.entries(SIZES)) {
-  for (const colorScheme of ['light', 'dark'] as const) {
+  // Only the colours differ, so the tablet needs one of them.
+  for (const colorScheme of size === 'tablet' ? (['light'] as const) : (['light', 'dark'] as const)) {
     test.describe(`${size}, ${colorScheme}`, () => {
       test.use({ viewport, colorScheme })
       for (const account of ['operator', 'engineer', 'manager', 'manager2', 'admin'] as const) {
@@ -75,14 +99,16 @@ for (const [size, viewport] of Object.entries(SIZES)) {
           const problems: string[] = []
           page.on('pageerror', (error) => problems.push(`script error: ${error.message}`))
           page.on('console', (message) => {
-            // The very first question "who am I" is answered with 401. That is no mistake.
-            if (message.type() === 'error' && !message.text().includes('401')) problems.push(message.text())
+            // Expected refusals: 401 for the very first question "who am I", and 400 for the form that is sent empty.
+            if (message.type() === 'error' && !/status of 40[01]/.test(message.text())) problems.push(message.text())
           })
           await signIn(page, `${account}@example.com`)
           for (const [name, , open] of PAGES.filter(([, who]) => who === account)) {
             await open(page)
             await expect(page.getByText('Loading…')).toHaveCount(0)
-            await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+            await expect(page.locator('h1')).toHaveCount(1)
+            // Text that is still appearing would be measured with the wrong contrast.
+            await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
             const { violations } = await new AxeBuilder({ page }).analyze()
             problems.push(...violations.map((v) => `${name}: ${v.id}, ${v.nodes[0]?.target.join(' ')}`))
             const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
@@ -96,3 +122,30 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     })
   }
 }
+
+test('the sign-in page is accessible on a phone', async ({ page }) => {
+  await page.setViewportSize(SIZES.phone)
+  await page.goto('/')
+  await expect(page.getByLabel('E-mail address')).toBeFocused()
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map((v) => v.id)).toEqual([])
+  const folder = process.env.SCREENSHOTS
+  if (folder) await page.screenshot({ path: `${folder}/phone-light/sign-in.png` })
+})
+
+test('on a phone every page can be reached with the bar at the bottom', async ({ page }) => {
+  await page.setViewportSize(SIZES.phone)
+  await signIn(page, 'manager@example.com')
+  await page.getByRole('link', { name: 'Lots', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Lots' })).toBeVisible()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Reports' }).click()
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'More' })).toBeFocused()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})

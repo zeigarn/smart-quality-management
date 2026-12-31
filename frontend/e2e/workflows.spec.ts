@@ -23,6 +23,7 @@ test('from a failed measurement to the approved release of the lot', async ({ br
   await expect(operator.getByText('Outside the limits', { exact: true })).toHaveCount(1)
   await operator.getByRole('button', { name: 'Save' }).click()
   await expect(operator.getByText('6 of 8 values, 1 outside the limits')).toBeVisible()
+  await expect(operator.getByText('not saved yet')).toHaveCount(0)
 
   // The saved values are still there after a reload.
   await operator.reload()
@@ -84,13 +85,14 @@ test('from a reported defect to a verified corrective action', async ({ browser 
   await engineer.getByLabel('Title').fill(title)
   await engineer.getByRole('button', { name: 'Open corrective action' }).click()
   await engineer.getByRole('link', { name: new RegExp(title) }).click()
+  await engineer.getByRole('button', { name: 'Record the cause' }).click()
   await engineer.getByLabel('Why did the defect happen?').fill('The box has no dividers')
   await engineer.getByRole('button', { name: 'Save cause' }).click()
   await engineer.getByRole('button', { name: 'Add task' }).click()
   await engineer.getByLabel('What has to be done?').fill(`Order boxes with dividers for ${title}`)
   await engineer.getByLabel('By whom?').selectOption({ label: 'Olga Fabbri' })
   await engineer.getByLabel('Until when?').fill('2099-01-01')
-  await engineer.getByRole('button', { name: 'Add task' }).click()
+  await engineer.getByRole('dialog').getByRole('button', { name: 'Add task' }).click()
   await expect(engineer.getByText('Tasks under way')).toBeVisible()
 
   await operator.goto('/')
@@ -98,6 +100,7 @@ test('from a reported defect to a verified corrective action', async ({ browser 
   await operator.getByRole('button', { name: 'Complete', exact: true }).click()
   await operator.getByRole('button', { name: 'Complete task' }).click()
   await expect(operator.getByText('To be verified')).toBeVisible()
+  await expect(operator.getByRole('button', { name: 'Complete task' })).toHaveCount(0)
 
   await engineer.reload()
   await expect(engineer.getByText('You own this action, so someone else has to verify it.')).toBeVisible()
@@ -145,7 +148,10 @@ test('a new account replaces its password, and closing it ends the work at once'
   await admin.getByLabel('E-mail address').fill(email)
   await admin.getByLabel('Full name').fill(name)
   await admin.getByRole('button', { name: 'Create account' }).click()
-  const temporary = await admin.getByRole('status').filter({ hasText: name }).locator('p').nth(1).innerText()
+  const issued = admin.getByRole('dialog', { name: 'Temporary password' })
+  await expect(issued).toContainText(name)
+  const temporary = await issued.locator('p').nth(1).innerText()
+  await issued.getByRole('button', { name: 'Done' }).click()
 
   const page = await (await browser.newContext()).newPage()
   await signIn(page, email, temporary)
@@ -161,7 +167,9 @@ test('a new account replaces its password, and closing it ends the work at once'
   // The new password has changed the account since the administrator loaded it.
   await expect(admin.getByText('Someone else changed this record')).toBeVisible()
   await admin.getByRole('button', { name: 'Load it again' }).click()
-  await admin.waitForLoadState('networkidle')
+  // The form shows the newest values again, so the change is made again.
+  await expect(admin.getByLabel('Active')).toBeChecked()
+  await admin.getByLabel('Active').uncheck()
   await admin.getByRole('button', { name: 'Save' }).click()
   await expect(admin.getByRole('row', { name: new RegExp(name) })).toContainText('Closed')
   await page.getByRole('link', { name: 'Nonconformities' }).click()

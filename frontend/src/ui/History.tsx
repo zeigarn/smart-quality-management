@@ -1,23 +1,44 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, data } from '../api/client'
+import { api, everything } from '../api/client'
 import { formatTime } from '../format'
-import { auditActions, dispositions, severities } from '../labels'
+import { auditActions, dispositions, roles, severities } from '../labels'
 import { useCan } from '../session'
 import { Loaded, Panel } from './layout'
 
-const words: Record<string, string> = { ...dispositions, ...severities, ACCEPTED: 'Accepted', REJECTED: 'Rejected' }
+const words: Record<string, string> = {
+  ...dispositions,
+  ...severities,
+  ...roles,
+  ACCEPTED: 'Accepted',
+  REJECTED: 'Rejected',
+  true: 'Yes',
+  false: 'No',
+}
 
-const sentenceCase = (text: string) => text.replace(/^./, (first) => first.toUpperCase())
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const label = (name: string) =>
+  name
+    .replace(/([A-Z])/g, ' $1')
+    .toLowerCase()
+    .replace(/^./, (first) => first.toUpperCase())
+const word = (value: unknown) => words[String(value)] ?? String(value)
 
-/** What people wrote or decided. Identifiers are left out, because they tell a reader nothing. */
+/**
+ * What people wrote or decided. Identifiers are left out, because they tell a reader nothing. Of a changed record only
+ * the differences are shown.
+ */
 export function details(values: Record<string, unknown>) {
-  return Object.entries(values)
+  const { before, after, ...rest } = values
+  const lines = Object.entries(rest)
     .filter(([name, value]) => !name.endsWith('Id') && typeof value !== 'object')
-    .map(
-      ([name, value]) =>
-        `${sentenceCase(name.replace(/([A-Z])/g, ' $1').toLowerCase())}: ${words[String(value)] ?? String(value)}`,
-    )
-    .join('\n')
+    .map(([name, value]) => `${label(name)}: ${word(value)}`)
+  if (isRecord(before) && isRecord(after)) {
+    for (const [name, value] of Object.entries(after)) {
+      if (value !== before[name]) lines.push(`${label(name)}: ${word(before[name])}, now ${word(value)}`)
+    }
+  }
+  return lines.join('\n')
 }
 
 /** The audit log of one record, for those who may read it. */
@@ -25,19 +46,24 @@ export function History({ entityId }: { entityId: string }) {
   const can = useCan()
   const events = useQuery({
     queryKey: ['audit', entityId],
-    queryFn: () => data(api.GET('/api/audit-events', { params: { query: { entityId } } })),
+    queryFn: () => everything((page) => api.GET('/api/audit-events', { params: { query: { entityId, page } } })),
     enabled: can.readAudit,
   })
   if (!can.readAudit) return null
   return (
-    <Panel title="History">
+    <Panel title="History" plain>
       <Loaded query={events}>
-        {(page) => (
-          <ol className="divide-y divide-line">
-            {page.items.map((event) => (
-              <li key={event.id} className="py-2">
+        {(items) => (
+          <ol className="grid gap-5 border-l border-line pl-5">
+            {items.map((event) => (
+              <li key={event.id} className="relative">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 -left-5 size-2 -translate-x-1/2 rounded-full bg-field ring-4 ring-ground"
+                />
                 <p>
-                  <span className="font-medium">{auditActions[event.action] ?? event.action}</span> by {event.actorName}
+                  <span className="font-semibold">{auditActions[event.action] ?? event.action}</span> by{' '}
+                  {event.actorName}
                 </p>
                 <p className="text-sm break-words whitespace-pre-line text-muted">
                   {[formatTime(event.occurredAt), details(event.details)].filter(Boolean).join('\n')}

@@ -10,10 +10,12 @@ export function AccountPage() {
     <div className="max-w-xl">
       <PageTitle title="Password" above={me.email} />
       <Panel>
-        <PasswordForm key={saved} submit="Change password" onDone={() => setSaved((n) => n + 1)} />
-        <p role="status" className="mt-3 text-go">
-          {saved > 0 && 'Your password is changed. You are signed out on all other devices.'}
-        </p>
+        <PasswordForm
+          key={saved}
+          submit="Change password"
+          done="Password changed, other devices signed out"
+          onDone={() => setSaved((n) => n + 1)}
+        />
       </Panel>
     </div>
   )

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Form, Input, type Values } from './form'
+import { Button, Form, Input, Opened } from './form'
 import { DataTable, Empty, PageTitle, Panel } from './layout'
+import { Sheet } from './sheet'
 
 interface Item {
   id: string
@@ -30,37 +31,50 @@ export function Items({
 }) {
   /** The id of an item, or "new". */
   const [editing, setEditing] = useState<string | null>(null)
-  const item = items.find((i) => i.id === editing)
-  const submit = async (values: Values) => {
-    if (item) {
-      await onUpdate(item, { name: values.text('name'), active: values.checked('active'), version: item.version })
-    } else {
-      await onCreate({ code: values.text('code'), name: values.text('name') })
-    }
-    setEditing(null)
-  }
+  const edited = items.find((i) => i.id === editing)
+  const close = () => setEditing(null)
   return (
     <>
       <PageTitle title={title}>
-        {canEdit && editing !== 'new' && <Button onClick={() => setEditing('new')}>New {singular}</Button>}
+        {canEdit && <Button onClick={() => setEditing('new')}>New {singular}</Button>}
       </PageTitle>
-      {editing && (
-        <div className="mb-5 max-w-xl">
-          <Panel key={item?.id ?? 'new'} title={item ? `Change ${item.code}` : `New ${singular}`}>
-            <Form submit="Save" onSubmit={submit} onCancel={() => setEditing(null)}>
-              {!item && (
-                <Input label="Code" name="code" hint="Short and permanent. It cannot be changed later." autoFocus />
-              )}
-              <Input label="Name" name="name" defaultValue={item?.name} />
-              {item && (
-                <label className="flex min-h-9 items-center gap-2">
-                  <input type="checkbox" name="active" defaultChecked={item.active} />
+      {editing === 'new' && (
+        <Sheet title={`New ${singular}`} onClose={close}>
+          <Form
+            submit="Save"
+            done={`${singular.replace(/^./, (first) => first.toUpperCase())} added`}
+            onSubmit={async (values) => {
+              await onCreate({ code: values.text('code'), name: values.text('name') })
+              close()
+            }}
+          >
+            <Input label="Code" name="code" hint="Short and permanent. It cannot be changed later." />
+            <Input label="Name" name="name" />
+          </Form>
+        </Sheet>
+      )}
+      {edited && (
+        <Sheet title={`Change ${edited.code}`} onClose={close}>
+          <Opened record={edited}>
+            {(item) => (
+              <Form
+                submit="Save"
+                done="Changes saved"
+                onSubmit={async (values) => {
+                  const body = { name: values.text('name'), active: values.checked('active'), version: item.version }
+                  await onUpdate(item, body)
+                  close()
+                }}
+              >
+                <Input label="Name" name="name" defaultValue={item.name} />
+                <label className="flex min-h-9 items-center gap-3">
+                  <input type="checkbox" name="active" defaultChecked={item.active} className="size-5" />
                   In use
                 </label>
-              )}
-            </Form>
-          </Panel>
-        </div>
+              </Form>
+            )}
+          </Opened>
+        </Sheet>
       )}
       <Panel>
         {items.length === 0 ? (
@@ -80,7 +94,12 @@ export function Items({
                       name: 'Change',
                       action: true,
                       cell: (i: Item) => (
-                        <Button look="secondary" aria-label={`Change ${i.code}`} onClick={() => setEditing(i.id)}>
+                        <Button
+                          look="secondary"
+                          className="z-1 min-h-9!"
+                          aria-label={`Change ${i.code}`}
+                          onClick={() => setEditing(i.id)}
+                        >
                           Change
                         </Button>
                       ),

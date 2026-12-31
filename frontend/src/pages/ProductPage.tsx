@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import { api, ApiError, data, type Schemas } from '../api/client'
+import { api, data, type Schemas } from '../api/client'
 import { formatLimits, formatTime, parseNumber } from '../format'
 import { useCan } from '../session'
-import { Button, ErrorMessage, Form, Input, Select, useSubmit, type Values } from '../ui/form'
-import { DataTable, Empty, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { Button, ErrorMessage, Form, Input, mistake, Opened, Select, useSubmit, type Values } from '../ui/form'
+import { BackLink, DataTable, Empty, Loaded, PageTitle, Panel } from '../ui/layout'
 import { PlanTag } from '../ui/tag'
 import { useRefresh } from './queries'
 
@@ -34,7 +34,7 @@ export function ProductPage() {
     <Loaded query={product}>
       {(p) => (
         <>
-          <PageTitle title={`${p.code} ${p.name}`} above={<TextLink to="/products">Products and plans</TextLink>}>
+          <PageTitle title={`${p.code} ${p.name}`} above={<BackLink to="/products">Products and plans</BackLink>}>
             {can.decide && p.active && plans.isSuccess && !plans.data.some((plan) => plan.status === 'DRAFT') && (
               <Button onClick={() => void create()} disabled={pending}>
                 {plans.data.length === 0 ? 'Create inspection plan' : 'New revision'}
@@ -49,7 +49,7 @@ export function ProductPage() {
                   <Empty>This product has no inspection plan yet, so its lots cannot be inspected.</Empty>
                 </Panel>
               ) : (
-                <div className="grid gap-5">
+                <div className="grid gap-9">
                   {items.map((plan) => (
                     <PlanPanel key={plan.id} plan={plan} />
                   ))}
@@ -71,9 +71,9 @@ function PlanPanel({ plan }: { plan: Plan }) {
   const params = { path: { id: plan.id } }
   return (
     <Panel title={`Revision ${plan.revision}`} side={<PlanTag status={plan.status} />}>
-      {plan.releasedAt && <p className="mb-3 text-muted">Released {formatTime(plan.releasedAt)}</p>}
+      {plan.releasedAt && <p className="mb-5 text-muted">Released {formatTime(plan.releasedAt)}</p>}
       {draft && can.decide && editing ? (
-        <PlanEditor plan={plan} onDone={() => setEditing(false)} />
+        <Opened record={plan}>{(opened) => <PlanEditor plan={opened} onDone={() => setEditing(false)} />}</Opened>
       ) : (
         <>
           {plan.characteristics.length === 0 ? (
@@ -100,6 +100,7 @@ function PlanPanel({ plan }: { plan: Plan }) {
               {can.approve ? (
                 <Form
                   submit="Release plan"
+                  done="Plan released"
                   onSubmit={async () => {
                     await data(api.POST('/api/plans/{id}/release', { params, body: { version: plan.version } }))
                     await refresh()
@@ -131,11 +132,7 @@ function limit(values: Values, index: number, name: 'lowerLimit' | 'upperLimit')
   const text = values.text(field)
   if (text.trim() === '') return null
   const number = parseNumber(text)
-  if (number === null) {
-    throw new ApiError(400, 'invalid', 'Some fields need to be corrected.', [
-      { field, message: 'Enter a number, such as 19.98.' },
-    ])
-  }
+  if (number === null) throw mistake(field, 'Enter a number, such as 19.98.')
   return number
 }
 
@@ -150,6 +147,7 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
   return (
     <Form
       submit="Save draft"
+      done="Draft saved"
       onCancel={plan.characteristics.length > 0 ? onDone : undefined}
       onSubmit={async (values) => {
         const characteristics = lines.map(({ kind }, i) => {
@@ -176,9 +174,9 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
       {lines.map((line, i) => {
         const name = (field: string) => `characteristics[${i}].${field}`
         return (
-          <fieldset key={line.key} className="rounded border border-line p-3">
-            <legend className="px-1 text-sm font-semibold text-muted">Characteristic {i + 1}</legend>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <fieldset key={line.key} className="rounded-2xl bg-ground p-4">
+            <legend className="float-left mb-3 w-full font-semibold">Characteristic {i + 1}</legend>
+            <div className="clear-both grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="sm:col-span-2">
                 <Input label="Name" name={name('name')} defaultValue={line.start?.name} />
               </div>
@@ -198,9 +196,8 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
               <Input
                 label="Samples"
                 name={name('sampleSize')}
-                type="number"
-                min={1}
-                max={200}
+                inputMode="numeric"
+                autoComplete="off"
                 defaultValue={line.start?.sampleSize ?? 5}
               />
               {line.kind === 'NUMERIC' && (

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, ApiError, data, type Role } from '../src/api/client'
+import { api, ApiError, data, everything, type Role } from '../src/api/client'
 import { MeProvider, switchPerson, useCan, type Me } from '../src/session'
 
 const me = (role: Role) => ({ id: '1', name: 'Somebody', role }) as unknown as Me
@@ -56,4 +56,15 @@ it('turns every kind of failure into a message', async () => {
   await expect(data(broken)).rejects.toMatchObject({ status: 502, code: 'unknown' })
 
   await expect(data(Promise.reject(new TypeError('Failed to fetch')))).rejects.toBeInstanceOf(ApiError)
+})
+
+it('collects all pages of a list', async () => {
+  const load = vi.fn((page: number) =>
+    Promise.resolve({
+      data: { items: page < 2 ? Array.from({ length: 25 }, (_, i) => page * 25 + i) : [50], total: 51 },
+      response: new Response(),
+    }),
+  )
+  expect(await everything(load)).toHaveLength(51)
+  expect(load).toHaveBeenCalledTimes(3)
 })

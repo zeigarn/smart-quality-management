@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, data, type Role, type Schemas } from '../api/client'
 import { roles } from '../labels'
-import { Button, Form, Input, options, Select } from '../ui/form'
-import { DataTable, Loaded, PageTitle, Panel } from '../ui/layout'
+import { useMe } from '../session'
+import { Button, Form, Input, Opened, options, Select } from '../ui/form'
+import { DataTable, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { Sheet } from '../ui/sheet'
 import { useRefresh } from './queries'
 
 type User = Schemas['UserView']
@@ -25,43 +27,46 @@ export function UsersPage() {
   return (
     <>
       <PageTitle title="Accounts">
-        {editing !== 'new' && <Button onClick={() => setEditing('new')}>New account</Button>}
+        <Button onClick={() => setEditing('new')}>New account</Button>
       </PageTitle>
       {issued && (
-        <div role="status" className="mb-5 max-w-xl rounded-md border-2 border-steel bg-paper p-4">
-          <p>Temporary password for {issued.user.fullName}. It is shown only now:</p>
-          <p className="my-2 text-2xl font-bold tracking-wide select-all">{issued.temporaryPassword}</p>
-          <p className="mb-3 text-muted">Tell it to the person directly. It has to be replaced at the first sign-in.</p>
-          <Button look="secondary" onClick={() => setIssued(null)}>
-            Done
-          </Button>
-        </div>
+        <Sheet title="Temporary password">
+          <p>For {issued.user.fullName}. It is shown only now:</p>
+          <p className="my-4 rounded-xl bg-wash px-4 py-3 text-center text-2xl font-semibold tracking-wide select-all">
+            {issued.temporaryPassword}
+          </p>
+          <p className="mb-5 text-muted">Tell it to the person directly. It has to be replaced at the first sign-in.</p>
+          <Button onClick={() => setIssued(null)}>Done</Button>
+        </Sheet>
       )}
       {editing === 'new' && (
-        <div className="mb-5 max-w-xl">
-          <Panel title="New account">
-            <Form
-              submit="Create account"
-              onCancel={() => setEditing(null)}
-              onSubmit={async (values) => {
-                const body = {
-                  email: values.text('email'),
-                  fullName: values.text('fullName'),
-                  role: values.text('role') as Role,
-                }
-                await show(await data(api.POST('/api/users', { body })))
-              }}
-            >
-              <Input label="E-mail address" name="email" type="email" autoFocus />
-              <Input label="Full name" name="fullName" />
-              <Select label="Role" name="role">
-                {options(roles)}
-              </Select>
-            </Form>
-          </Panel>
-        </div>
+        <Sheet title="New account" onClose={() => setEditing(null)}>
+          <Form
+            submit="Create account"
+            onSubmit={async (values) => {
+              const body = {
+                email: values.text('email'),
+                fullName: values.text('fullName'),
+                role: values.text('role') as Role,
+              }
+              await show(await data(api.POST('/api/users', { body })))
+            }}
+          >
+            <Input label="E-mail address" name="email" type="email" autoComplete="off" />
+            <Input label="Full name" name="fullName" autoComplete="off" />
+            <Select label="Role" name="role">
+              {options(roles)}
+            </Select>
+          </Form>
+        </Sheet>
       )}
-      {edited && <EditUser key={edited.id} user={edited} onClose={() => setEditing(null)} onPassword={show} />}
+      {edited && (
+        <Sheet key={edited.id} title={`Change ${edited.fullName}`} onClose={() => setEditing(null)}>
+          <Opened record={edited}>
+            {(user) => <EditUser user={user} onClose={() => setEditing(null)} onPassword={show} />}
+          </Opened>
+        </Sheet>
+      )}
       <Panel>
         <Loaded query={users}>
           {(items) => (
@@ -78,7 +83,12 @@ export function UsersPage() {
                   name: 'Change',
                   action: true,
                   cell: (u) => (
-                    <Button look="secondary" aria-label={`Change ${u.fullName}`} onClick={() => setEditing(u.id)}>
+                    <Button
+                      look="secondary"
+                      className="min-h-9!"
+                      aria-label={`Change ${u.fullName}`}
+                      onClick={() => setEditing(u.id)}
+                    >
                       Change
                     </Button>
                   ),
@@ -101,49 +111,55 @@ function EditUser({
   onClose: () => void
   onPassword: (result: Schemas['UserWithPassword']) => Promise<void>
 }) {
+  const me = useMe()
   const refresh = useRefresh()
   const params = { path: { id: user.id } }
   return (
-    <div className="mb-5 grid max-w-xl gap-5">
-      <Panel title={`Change ${user.fullName}`}>
-        <Form
-          submit="Save"
-          onCancel={onClose}
-          onSubmit={async (values) => {
-            const body = {
-              fullName: values.text('fullName'),
-              role: values.text('role') as Role,
-              active: values.checked('active'),
-              version: user.version,
-            }
-            await data(api.PUT('/api/users/{id}', { params, body }))
-            onClose()
-            await refresh()
-          }}
-        >
-          <Input label="Full name" name="fullName" defaultValue={user.fullName} />
-          <Select label="Role" name="role" defaultValue={user.role}>
-            {options(roles)}
-          </Select>
-          <label className="flex min-h-9 items-center gap-2">
-            <input type="checkbox" name="active" defaultChecked={user.active} />
-            Active. A closed account is signed out at once.
-          </label>
-        </Form>
-      </Panel>
-      <Panel title="Forgotten password">
-        <Form
-          submit="Give a new temporary password"
-          look="secondary"
-          onSubmit={async () =>
-            onPassword(
-              await data(api.POST('/api/users/{id}/password-reset', { params, body: { version: user.version } })),
-            )
+    <>
+      <Form
+        submit="Save"
+        done="Changes saved"
+        onSubmit={async (values) => {
+          const body = {
+            fullName: values.text('fullName'),
+            role: values.text('role') as Role,
+            active: values.checked('active'),
+            version: user.version,
           }
-        >
-          <p>The old password stops working, and the person is signed out everywhere.</p>
-        </Form>
-      </Panel>
-    </div>
+          await data(api.PUT('/api/users/{id}', { params, body }))
+          onClose()
+          await refresh()
+        }}
+      >
+        <Input label="Full name" name="fullName" defaultValue={user.fullName} />
+        <Select label="Role" name="role" defaultValue={user.role}>
+          {options(roles)}
+        </Select>
+        <label className="flex min-h-9 items-center gap-3">
+          <input type="checkbox" name="active" defaultChecked={user.active} className="size-5 shrink-0" />
+          Active. A closed account is signed out at once.
+        </label>
+      </Form>
+      <div className="mt-7 border-t border-line pt-6">
+        <h3 className="mb-2 font-semibold">Forgotten password</h3>
+        {user.id === me.id ? (
+          <p>
+            Your own password is on the page <TextLink to="/account">Password</TextLink>.
+          </p>
+        ) : (
+          <Form
+            submit="Give a new temporary password"
+            look="secondary"
+            onSubmit={async () =>
+              onPassword(
+                await data(api.POST('/api/users/{id}/password-reset', { params, body: { version: user.version } })),
+              )
+            }
+          >
+            <p>The old password stops working, and the person is signed out everywhere.</p>
+          </Form>
+        )}
+      </div>
+    </>
   )
 }

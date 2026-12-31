@@ -2,10 +2,21 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, data } from '../api/client'
 import { formatTime } from '../format'
 import { auditActions } from '../labels'
+import { useCan } from '../session'
 import { details } from '../ui/History'
-import { DataTable, Loaded, PageTitle, Pages, Panel, useFilters } from '../ui/layout'
+import { DataTable, Loaded, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+
+/** Where a record can be looked at. Defect types and accounts have no page of their own. */
+const records: Record<string, [path: string, name: string]> = {
+  product: ['/products', 'Product'],
+  lot: ['/lots', 'Lot'],
+  inspection: ['/inspections', 'Inspection'],
+  nonconformity: ['/nonconformities', 'Nonconformity'],
+  'corrective-action': ['/corrective-actions', 'Corrective action'],
+}
 
 export function AuditPage() {
+  const can = useCan()
   const filters = useFilters()
   const events = useQuery({
     queryKey: ['audit', 'all', filters.page],
@@ -15,7 +26,7 @@ export function AuditPage() {
   return (
     <>
       <PageTitle title="Audit log" />
-      <p className="mb-4 max-w-prose text-muted">
+      <p className="-mt-4 mb-7 max-w-prose text-muted">
         Everything that was changed or decided, by whom and when. Entries cannot be changed or deleted.
       </p>
       <Panel>
@@ -28,6 +39,15 @@ export function AuditPage() {
                 rowKey={(e) => String(e.id)}
                 columns={[
                   { name: 'What', cell: (e) => auditActions[e.action] ?? e.action },
+                  {
+                    name: 'Record',
+                    cell: (e) => {
+                      const [path, name] = records[e.entityType] ?? []
+                      return path && name && can.workOnQuality ? (
+                        <TextLink to={`${path}/${e.entityId}`}>{name}</TextLink>
+                      ) : null
+                    },
+                  },
                   { name: 'Who', cell: (e) => <span className="whitespace-nowrap">{e.actorName}</span> },
                   { name: 'When', cell: (e) => <span className="whitespace-nowrap">{formatTime(e.occurredAt)}</span> },
                   {

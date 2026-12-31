@@ -16,7 +16,11 @@ export function ProductsPage() {
           singular="product"
           items={items}
           canEdit={can.decide}
-          codeCell={(p) => <TextLink to={`/products/${p.id}`}>{p.code}</TextLink>}
+          codeCell={(p) => (
+            <TextLink row to={`/products/${p.id}`}>
+              {p.code}
+            </TextLink>
+          )}
           onCreate={async (body) => {
             await data(api.POST('/api/products', { body }))
             await refresh()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDate, formatLimits, parseNumber } from '../src/format'
+import { changes } from '../src/pages/draft'
 import { judge } from '../src/pages/InspectionPage'
 import { isWithin, needlePosition } from '../src/ui/gauge'
 import { details } from '../src/ui/History'
@@ -69,6 +70,9 @@ describe('judging an entry', () => {
     ['20,01', 'conforms'],
     ['20.03', 'fails'],
     ['about 20', 'unreadable'],
+    ['20.00001', 'unreadable'],
+    ['19.9900', 'conforms'],
+    ['100000000', 'unreadable'],
   ])('finds that %j is %s', (text, judgement) => expect(judge(measured, text)).toBe(judgement))
 
   it('does not treat an unanswered question as an answer', () => {
@@ -78,10 +82,29 @@ describe('judging an entry', () => {
   })
 })
 
-it('a calendar date is the same day in every time zone', () => expect(formatDate('2026-01-01')).toBe('1 Jan 2026'))
+describe('what is not saved yet', () => {
+  it('does not depend on the order of typing or on the way a number is written', () =>
+    expect(changes({ a: '20', b: '19.5' }, { b: '19,50', a: ' 20.0 ' })).toEqual({}))
+
+  it('includes new, changed and emptied fields', () =>
+    expect(changes({ a: '1', b: '2', c: 'yes' }, { a: '1', b: '3', d: '4' })).toEqual({ b: '3', c: '', d: '4' }))
+})
+
+it('a calendar date does not move to the day before', () => {
+  // West of Greenwich, midnight in UTC is still yesterday.
+  expect(new Date('2026-01-01T00:00:00Z').getDate()).toBe(31)
+  expect(formatDate('2026-01-01')).toBe('1 Jan 2026')
+})
 
 it('the history shows what people wrote, not identifiers', () => {
   expect(details({ lotId: 'a-1', lotNumber: '26-1', disposition: 'USE_AS_IS', reason: null })).toBe(
     'Lot number: 26-1\nDisposition: Use as is',
   )
+  expect(
+    details({
+      account: 'olga@example.com',
+      before: { fullName: 'Olga', role: 'OPERATOR', active: true },
+      after: { fullName: 'Olga', role: 'ENGINEER', active: false },
+    }),
+  ).toBe('Account: olga@example.com\nRole: Operator, now Quality engineer\nActive: Yes, now No')
 })

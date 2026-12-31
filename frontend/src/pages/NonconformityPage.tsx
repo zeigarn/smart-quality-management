@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { api, data, type Schemas } from '../api/client'
+import { api, data, everything, type Schemas } from '../api/client'
 import { formatTime } from '../format'
 import { caNumber, dispositions, ncNumber, type Disposition } from '../labels'
 import { useCan, useMe } from '../session'
-import { Button, Form, Input, options, Select, TextArea } from '../ui/form'
+import { ActionFields } from '../ui/ActionFields'
+import { Button, ErrorMessage, Form, options, Select, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
-import { Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { BackLink, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { useNotify } from '../ui/notice'
+import { Sheet } from '../ui/sheet'
 import { NonconformityTag, SeverityText } from '../ui/tag'
-import { usePeople, useRefresh } from './queries'
+import { useRefresh } from './queries'
 
 type Nonconformity = Schemas['NonconformityView']
 
@@ -25,14 +28,14 @@ export function NonconformityPage() {
         <>
           <PageTitle
             title={`${ncNumber(n.number)} ${n.defectTypeName}`}
-            above={<TextLink to={`/lots/${n.lotId}`}>Lot {n.lotNumber}</TextLink>}
+            above={<BackLink to={`/lots/${n.lotId}`}>Lot {n.lotNumber}</BackLink>}
           >
             <NonconformityTag status={n.status} large />
           </PageTitle>
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-            <div className="grid min-w-0 gap-5">
+          <div className="grid items-start gap-9 lg:grid-cols-2 lg:gap-x-10">
+            <div className="grid min-w-0 gap-9">
               <Panel title="What was found">
-                <p className="mb-4 max-w-prose break-words whitespace-pre-line">{n.description}</p>
+                <p className="mb-5 max-w-prose text-base break-words whitespace-pre-line">{n.description}</p>
                 <Facts
                   items={[
                     ['Product', `${n.productCode} ${n.productName}`],
@@ -52,8 +55,8 @@ export function NonconformityPage() {
               </Panel>
               <CorrectiveAction n={n} />
             </div>
-            <div className="grid min-w-0 gap-5">
-              <Decision key={n.version} n={n} />
+            <div className="grid min-w-0 gap-9">
+              <Decision key={n.status} n={n} />
               <History entityId={n.id} />
             </div>
           </div>
@@ -102,26 +105,11 @@ function NextStep({ n }: { n: Nonconformity }) {
 
   if (n.status === 'OPEN') {
     if (!can.decide) return <Info>An engineer or a manager decides what happens to the parts.</Info>
-    if (other)
-      return (
-        <Form
-          submit="Cancel nonconformity"
-          look="danger"
-          onCancel={() => setOther(false)}
-          onSubmit={async (values) => {
-            await data(
-              api.POST('/api/nonconformities/{id}/cancel', { params, body: { note: values.text('note'), version } }),
-            )
-            await refresh()
-          }}
-        >
-          <TextArea label="Why was the report a mistake?" name="note" />
-        </Form>
-      )
     return (
       <>
         <Form
           submit="Save decision"
+          done="Decision saved"
           onSubmit={async (values) => {
             const body = {
               disposition: values.text('disposition') as Disposition,
@@ -141,12 +129,28 @@ function NextStep({ n }: { n: Nonconformity }) {
           </Select>
           <TextArea label="Reason" name="reason" />
         </Form>
-        {!n.inspectionId && (
+        {!n.inspectionId && (can.approve || n.reportedBy === me.id) && (
           <div>
             <Button look="secondary" onClick={() => setOther(true)}>
               Reported by mistake
             </Button>
           </div>
+        )}
+        {other && (
+          <Sheet title="Cancel this nonconformity" onClose={() => setOther(false)}>
+            <Form
+              submit="Cancel nonconformity"
+              done="Nonconformity cancelled"
+              look="danger"
+              onSubmit={async (values) => {
+                const body = { note: values.text('note'), version }
+                await data(api.POST('/api/nonconformities/{id}/cancel', { params, body }))
+                await refresh()
+              }}
+            >
+              <TextArea label="Why was the report a mistake?" name="note" />
+            </Form>
+          </Sheet>
         )}
       </>
     )
@@ -155,35 +159,48 @@ function NextStep({ n }: { n: Nonconformity }) {
   if (n.status === 'AWAITING_APPROVAL') {
     if (!can.approve) return <Info>A manager has to approve this decision.</Info>
     const own = n.decidedBy === me.id
-    const answer = (approved: boolean) => async (note: string | null) => {
+    const answer = async (approved: boolean, note: string | null) => {
       await data(api.POST('/api/nonconformities/{id}/approval', { params, body: { approved, note, version } }))
       await refresh()
     }
-    if (other)
-      return (
-        <Form
-          submit="Do not approve"
-          look="danger"
-          onCancel={() => setOther(false)}
-          onSubmit={(values) => answer(false)(values.text('note'))}
-        >
-          <TextArea label="Why not?" name="note" hint="The nonconformity then needs a new decision." />
-        </Form>
-      )
     return (
       <>
         {own ? (
           <Info>You made this decision, so another manager has to approve it.</Info>
         ) : (
-          <Form submit="Approve" onSubmit={() => answer(true)(null)}>
+          <Form
+            submit="Approve"
+            done="Decision approved"
+            onSubmit={() => answer(true, null)}
+            onCancel={() => setOther(true)}
+            cancel="Do not approve"
+          >
             <p>With your approval the defective parts may be used as they are.</p>
           </Form>
         )}
-        <div>
-          <Button look="secondary" onClick={() => setOther(true)}>
-            {own ? 'Withdraw the decision' : 'Do not approve'}
-          </Button>
-        </div>
+        {own && (
+          <div>
+            <Button look="secondary" onClick={() => setOther(true)}>
+              Withdraw the decision
+            </Button>
+          </div>
+        )}
+        {other && (
+          <Sheet title={own ? 'Withdraw the decision' : 'Do not approve'} onClose={() => setOther(false)}>
+            <Form
+              submit={own ? 'Withdraw' : 'Do not approve'}
+              done={own ? 'Decision withdrawn' : 'Decision not approved'}
+              look="danger"
+              onSubmit={(values) => answer(false, values.text('note'))}
+            >
+              <TextArea
+                label={own ? 'Why?' : 'Why not?'}
+                name="note"
+                hint="The nonconformity then needs a new decision."
+              />
+            </Form>
+          </Sheet>
+        )}
       </>
     )
   }
@@ -193,6 +210,7 @@ function NextStep({ n }: { n: Nonconformity }) {
     return (
       <Form
         submit="Close nonconformity"
+        done="Nonconformity closed"
         onSubmit={async (values) => {
           await data(
             api.POST('/api/nonconformities/{id}/close', { params, body: { note: values.text('note'), version } }),
@@ -219,89 +237,103 @@ const Info = ({ children }: { children: ReactNode }) => <p className="text-muted
 
 function CorrectiveAction({ n }: { n: Nonconformity }) {
   const can = useCan()
-  const me = useMe()
   const refresh = useRefresh()
-  const people = usePeople(can.decide)
   const [mode, setMode] = useState<'open' | 'link' | null>(null)
+  const { error, pending, run } = useSubmit()
+  const notify = useNotify()
   const actions = useQuery({
     queryKey: ['actions', 'choice'],
-    queryFn: () => data(api.GET('/api/corrective-actions', { params: { query: { open: true } } })),
+    queryFn: () =>
+      everything((page) => api.GET('/api/corrective-actions', { params: { query: { open: true, page } } })),
     enabled: mode === 'link',
   })
   const params = { path: { id: n.id } }
+  const close = () => setMode(null)
+
+  async function link(correctiveActionId: string | null) {
+    const body = { correctiveActionId, version: n.version }
+    await data(api.PUT('/api/nonconformities/{id}/corrective-action', { params, body }))
+    close()
+    await refresh()
+  }
+
+  const editable = can.decide && n.status !== 'CANCELLED'
   return (
-    <Panel title="Corrective action">
+    <Panel title="Corrective action" plain>
       {n.correctiveActionId && n.correctiveActionNumber ? (
-        <p>
-          <TextLink to={`/corrective-actions/${n.correctiveActionId}`}>
-            {caNumber(n.correctiveActionNumber)} {n.correctiveActionTitle}
-          </TextLink>
-        </p>
+        <>
+          <p>
+            <TextLink to={`/corrective-actions/${n.correctiveActionId}`}>
+              {caNumber(n.correctiveActionNumber)} {n.correctiveActionTitle}
+            </TextLink>
+          </p>
+          {editable && (
+            <Button
+              look="secondary"
+              className="mt-4"
+              disabled={pending}
+              onClick={() => void run(() => link(null)).then((worked) => worked && notify('Link removed'))}
+            >
+              Remove the link
+            </Button>
+          )}
+        </>
       ) : (
-        <p className="text-muted">If this defect keeps coming back, find its cause with a corrective action.</p>
+        <>
+          <p className="text-muted">If this defect keeps coming back, find its cause with a corrective action.</p>
+          {editable && (
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Button look="secondary" onClick={() => setMode('open')}>
+                Open a corrective action
+              </Button>
+              <Button look="secondary" onClick={() => setMode('link')}>
+                Link to an existing one
+              </Button>
+            </div>
+          )}
+        </>
       )}
-      {can.decide && n.status !== 'CANCELLED' && !n.correctiveActionId && !mode && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button look="secondary" onClick={() => setMode('open')}>
-            Open a corrective action
-          </Button>
-          <Button look="secondary" onClick={() => setMode('link')}>
-            Link to an existing one
-          </Button>
+      {error && (
+        <div className="mt-4">
+          <ErrorMessage error={error} />
         </div>
       )}
       {mode === 'open' && (
-        <div className="mt-4">
+        <Sheet title="New corrective action" onClose={close}>
           <Form
             submit="Open corrective action"
-            onCancel={() => setMode(null)}
+            done="Corrective action opened"
             onSubmit={async (values) => {
-              const body = { title: values.text('title'), ownerId: values.text('ownerId'), version: n.version }
+              const body = { title: values.text('title'), ownerId: values.choice('ownerId'), version: n.version }
               await data(api.POST('/api/nonconformities/{id}/corrective-action', { params, body }))
-              setMode(null)
+              close()
               await refresh()
             }}
           >
-            <Input label="Title" name="title" hint="What should not happen again?" />
-            <Select
-              label="Owner"
-              name="ownerId"
-              key={people.isSuccess ? 'ready' : 'loading'}
-              defaultValue={me.id}
-              hint="Someone else verifies the result."
-            >
-              {people.data
-                ?.filter((p) => p.role !== 'OPERATOR')
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName}
-                  </option>
-                ))}
-            </Select>
+            <ActionFields />
           </Form>
-        </div>
+        </Sheet>
       )}
       {mode === 'link' && (
-        <div className="mt-4">
-          <Form
-            submit="Link"
-            onCancel={() => setMode(null)}
-            onSubmit={async (values) => {
-              const body = { correctiveActionId: values.text('correctiveActionId'), version: n.version }
-              await data(api.PUT('/api/nonconformities/{id}/corrective-action', { params, body }))
-              setMode(null)
-              await refresh()
-            }}
-          >
-            <Select label="Open corrective action" name="correctiveActionId">
-              {actions.data?.items.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {caNumber(a.number)} {a.title}
-                </option>
-              ))}
-            </Select>
-          </Form>
-        </div>
+        <Sheet title="Link to a corrective action" onClose={close}>
+          <Loaded query={actions}>
+            {(items) =>
+              items.length === 0 ? (
+                <Empty>There is no open corrective action.</Empty>
+              ) : (
+                <Form submit="Link" done="Linked" onSubmit={(values) => link(values.choice('correctiveActionId'))}>
+                  <Select label="Open corrective action" name="correctiveActionId">
+                    {items.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {caNumber(a.number)} {a.title}
+                      </option>
+                    ))}
+                  </Select>
+                </Form>
+              )
+            }
+          </Loaded>
+        </Sheet>
       )}
     </Panel>
   )

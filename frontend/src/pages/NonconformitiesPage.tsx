@@ -2,8 +2,20 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api, data } from '../api/client'
 import { formatTime } from '../format'
 import { ncNumber, nonconformityStatuses, severities, type NonconformityStatus, type Severity } from '../labels'
-import { Input, options, Select } from '../ui/form'
-import { DataTable, FilterBar, Loaded, NoMatch, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+import { options, Select } from '../ui/form'
+import {
+  DataTable,
+  FilterBar,
+  Loaded,
+  NoMatch,
+  PageTitle,
+  Pages,
+  Panel,
+  Search,
+  StatusFilter,
+  TextLink,
+  useFilters,
+} from '../ui/layout'
 import { NonconformityTag, SeverityText } from '../ui/tag'
 import { useDefectTypes } from './queries'
 
@@ -26,23 +38,7 @@ export function NonconformitiesPage() {
     <>
       <PageTitle title="Nonconformities" />
       <FilterBar>
-        <Input
-          label="Search"
-          name="q"
-          type="search"
-          placeholder="Number, lot, product or text"
-          value={query.q}
-          onChange={(e) => filters.set('q', e.target.value)}
-        />
-        <Select
-          label="Status"
-          name="status"
-          value={filters.get('status')}
-          onChange={(e) => filters.set('status', e.target.value)}
-        >
-          <option value="">All</option>
-          {options(nonconformityStatuses)}
-        </Select>
+        <Search filters={filters} placeholder="Number, lot, product or text" />
         <Select
           label="Severity"
           name="severity"
@@ -65,6 +61,7 @@ export function NonconformitiesPage() {
             </option>
           ))}
         </Select>
+        <StatusFilter filters={filters} labels={nonconformityStatuses} />
       </FilterBar>
       <Panel>
         <Loaded query={list}>
@@ -81,7 +78,11 @@ export function NonconformitiesPage() {
                     {
                       name: 'Number',
                       oneLine: true,
-                      cell: (n) => <TextLink to={`/nonconformities/${n.id}`}>{ncNumber(n.number)}</TextLink>,
+                      cell: (n) => (
+                        <TextLink row to={`/nonconformities/${n.id}`}>
+                          {ncNumber(n.number)}
+                        </TextLink>
+                      ),
                     },
                     {
                       name: 'Lot',

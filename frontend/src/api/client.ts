@@ -58,3 +58,13 @@ export async function data<T>(answer: Promise<Answer<T>>): Promise<T> {
     problem.errors,
   )
 }
+
+/** All pages of a list that belongs to one record. Such lists are short, and a part of them would mislead. */
+export async function everything<T>(load: (page: number) => Promise<Answer<{ items: T[]; total: number }>>) {
+  const items: T[] = []
+  for (let page = 0; ; page++) {
+    const answer = await data(load(page))
+    items.push(...answer.items)
+    if (answer.items.length === 0 || items.length >= answer.total) return items
+  }
+}

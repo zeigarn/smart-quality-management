@@ -4,19 +4,38 @@ import { useNavigate } from 'react-router'
 import { api, data } from '../api/client'
 import { formatDate } from '../format'
 import { actionStatuses, caNumber, type ActionStatus } from '../labels'
-import { useCan, useMe } from '../session'
-import { Button, Form, Input, options, Select } from '../ui/form'
-import { DataTable, FilterBar, Loaded, NoMatch, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+import { useCan } from '../session'
+import { ActionFields } from '../ui/ActionFields'
+import { Button, Form } from '../ui/form'
+import {
+  DataTable,
+  FilterBar,
+  Loaded,
+  NoMatch,
+  PageTitle,
+  Pages,
+  Panel,
+  Search,
+  StatusFilter,
+  TextLink,
+  useFilters,
+} from '../ui/layout'
+import { Sheet } from '../ui/sheet'
 import { ActionTag } from '../ui/tag'
-import { usePeople, useRefresh } from './queries'
+import { useRefresh } from './queries'
+
+/** Not a status, but all of them except the last. */
+const NOT_CLOSED = 'NOT_CLOSED'
 
 export function ActionsPage() {
   const filters = useFilters()
   const can = useCan()
   const [opening, setOpening] = useState(false)
+  const status = filters.get('status')
   const query = {
     q: filters.get('q'),
-    status: (filters.get('status') || undefined) as ActionStatus | undefined,
+    status: (status && status !== NOT_CLOSED ? status : undefined) as ActionStatus | undefined,
+    open: status === NOT_CLOSED,
     page: filters.page,
   }
   const list = useQuery({
@@ -27,27 +46,12 @@ export function ActionsPage() {
   return (
     <>
       <PageTitle title="Corrective actions">
-        {can.decide && !opening && <Button onClick={() => setOpening(true)}>New corrective action</Button>}
+        {can.decide && <Button onClick={() => setOpening(true)}>New corrective action</Button>}
       </PageTitle>
-      {opening && <OpenAction onCancel={() => setOpening(false)} />}
+      {opening && <OpenAction onClose={() => setOpening(false)} />}
       <FilterBar>
-        <Input
-          label="Search"
-          name="q"
-          type="search"
-          placeholder="Number or title"
-          value={query.q}
-          onChange={(e) => filters.set('q', e.target.value)}
-        />
-        <Select
-          label="Status"
-          name="status"
-          value={filters.get('status')}
-          onChange={(e) => filters.set('status', e.target.value)}
-        >
-          <option value="">All</option>
-          {options(actionStatuses)}
-        </Select>
+        <Search filters={filters} placeholder="Number or title" />
+        <StatusFilter filters={filters} labels={{ [NOT_CLOSED]: 'Not closed', ...actionStatuses }} />
       </FilterBar>
       <Panel>
         <Loaded query={list}>
@@ -64,7 +68,11 @@ export function ActionsPage() {
                     {
                       name: 'Number',
                       oneLine: true,
-                      cell: (a) => <TextLink to={`/corrective-actions/${a.id}`}>{caNumber(a.number)}</TextLink>,
+                      cell: (a) => (
+                        <TextLink row to={`/corrective-actions/${a.id}`}>
+                          {caNumber(a.number)}
+                        </TextLink>
+                      ),
                     },
                     { name: 'Title', cell: (a) => a.title },
                     { name: 'Owner', cell: (a) => a.ownerName },
@@ -93,42 +101,23 @@ export function ActionsPage() {
   )
 }
 
-function OpenAction({ onCancel }: { onCancel: () => void }) {
-  const me = useMe()
-  const people = usePeople()
+function OpenAction({ onClose }: { onClose: () => void }) {
   const refresh = useRefresh()
   const navigate = useNavigate()
   return (
-    <div className="mb-5 max-w-xl">
-      <Panel title="New corrective action">
-        <Form
-          submit="Open corrective action"
-          onCancel={onCancel}
-          onSubmit={async (values) => {
-            const body = { title: values.text('title'), ownerId: values.text('ownerId') }
-            const action = await data(api.POST('/api/corrective-actions', { body }))
-            await refresh()
-            await navigate(`/corrective-actions/${action.id}`)
-          }}
-        >
-          <Input label="Title" name="title" hint="What should not happen again?" />
-          <Select
-            label="Owner"
-            name="ownerId"
-            key={people.isSuccess ? 'ready' : 'loading'}
-            defaultValue={me.id}
-            hint="Someone else verifies the result."
-          >
-            {people.data
-              ?.filter((p) => p.role !== 'OPERATOR')
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.fullName}
-                </option>
-              ))}
-          </Select>
-        </Form>
-      </Panel>
-    </div>
+    <Sheet title="New corrective action" onClose={onClose}>
+      <Form
+        submit="Open corrective action"
+        done="Corrective action opened"
+        onSubmit={async (values) => {
+          const body = { title: values.text('title'), ownerId: values.choice('ownerId') }
+          const action = await data(api.POST('/api/corrective-actions', { body }))
+          await refresh()
+          await navigate(`/corrective-actions/${action.id}`)
+        }}
+      >
+        <ActionFields />
+      </Form>
+    </Sheet>
   )
 }

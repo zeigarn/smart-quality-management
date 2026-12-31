@@ -1,68 +1,170 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/instrument-sans/wdth.css';
 
-/* Colours by meaning. The four lot colours are those of the tags that hang on parts in a workshop. */
+/*
+ * Colours by meaning. The accent is the blue that toolmakers rub on a surface to see where it touches. The lot
+ * colours are those of the tags that hang on parts in a workshop.
+ */
 @theme {
-  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
   --color-*: initial;
-  --color-ground: light-dark(#eef1f3, #11171c);
-  --color-paper: light-dark(#ffffff, #1a2229);
-  --color-ink: light-dark(#16202a, #e6ebef);
-  --color-muted: light-dark(#51606d, #a3b0bb);
-  --color-line: light-dark(#d3dbe1, #35414b);
-  --color-field: light-dark(#7c8b98, #71808d);
-  --color-steel: light-dark(#17486f, #8fc3ec);
-  --color-steel-strong: light-dark(#0f3452, #b5d9f5);
-  --color-on-steel: light-dark(#ffffff, #0d1b27);
-  --color-wash: light-dark(#e3edf5, #20303d);
-  --color-hold: light-dark(#7a4b00, #ffcf70);
-  --color-hold-wash: light-dark(#fff0c7, #3d3013);
-  --color-go: light-dark(#14603a, #83d8a6);
-  --color-go-wash: light-dark(#daf1e3, #17362a);
-  --color-stop: light-dark(#a01c1c, #ff9d94);
-  --color-stop-wash: light-dark(#fde4e1, #43211f);
+  --color-ground: light-dark(#f2f4f7, #0c1014);
+  --color-paper: light-dark(#ffffff, #161b21);
+  --color-raised: light-dark(#ffffff, #1d232a);
+  --color-ink: light-dark(#10171d, #edf1f4);
+  --color-muted: light-dark(#586470, #a1adb8);
+  --color-line: light-dark(#e3e8ed, #29313a);
+  --color-field: light-dark(#828f9b, #6d7a87);
+  --color-accent: light-dark(#2142ab, #a3b8ff);
+  --color-accent-strong: light-dark(#17307f, #c5d2ff);
+  --color-on-accent: light-dark(#ffffff, #0c1433);
+  --color-wash: light-dark(#e8edfb, #1f2943);
+  --color-hold: light-dark(#784a00, #ffce73);
+  --color-hold-wash: light-dark(#ffefcb, #392c11);
+  --color-go: light-dark(#0d6038, #80dca7);
+  --color-go-wash: light-dark(#dcf3e5, #14301f);
+  --color-stop: light-dark(#ab1f1b, #ffa199);
+  --color-stop-wash: light-dark(#fde8e6, #3f1d1b);
+  --shadow-surface:
+    0 0 0 1px light-dark(rgb(16 23 29 / 0.05), rgb(255 255 255 / 0.06)),
+    0 1px 2px light-dark(rgb(16 23 29 / 0.05), transparent);
+  --shadow-sheet:
+    0 0 0 1px light-dark(rgb(16 23 29 / 0.06), rgb(255 255 255 / 0.1)), 0 24px 64px -12px rgb(6 12 18 / 0.4);
+  --shadow-bar:
+    0 0 0 1px light-dark(rgb(16 23 29 / 0.07), rgb(255 255 255 / 0.1)), 0 10px 28px -8px rgb(6 12 18 / 0.28);
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.25, 1.08);
 }
 
 @layer base {
   :root {
     color-scheme: light dark;
-    accent-color: var(--color-steel);
+    accent-color: var(--color-accent);
+    /* The height of the bar at the bottom of a phone. Things that stick to the bottom stay above it. */
+    --dock: calc(3.75rem + env(safe-area-inset-bottom));
+    @media (width >= 64rem) {
+      --dock: 0px;
+    }
   }
   body {
     background: var(--color-ground);
     color: var(--color-ink);
     font-size: 0.9375rem;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
   h1,
-  h2,
-  h3 {
-    font-stretch: 108%;
+  h2 {
     text-wrap: balance;
   }
+  p {
+    text-wrap: pretty;
+  }
   h1 {
-    font-size: 1.625rem;
-    line-height: 1.2;
-    font-weight: 680;
+    font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.25rem);
+    line-height: 1.12;
+    font-weight: 650;
+    letter-spacing: -0.022em;
   }
   h2 {
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
     line-height: 1.3;
-    font-weight: 660;
+    font-weight: 620;
+    letter-spacing: -0.01em;
   }
   :focus-visible {
-    outline: 2px solid var(--color-steel);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* Not smaller than 16 px, or phones zoom in when a field is touched. */
   input,
   select,
   textarea {
-    background: var(--color-paper);
+    background: var(--color-raised);
+    font-size: 1rem;
+  }
+  button,
+  select,
+  label:has(input) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+}
+
+@layer components {
+  .sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(92dvh, 52rem);
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--color-raised);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-sheet);
+    animation: sheet-up 0.32s var(--ease-settle);
+    @media (width >= 40rem) {
+      inset: 0;
+      margin: auto;
+      width: calc(100% - 3rem);
+      max-width: 36rem;
+      height: fit-content;
+      border-radius: 1.5rem;
+      animation-name: sheet-in;
+    }
+  }
+  .sheet::backdrop {
+    background: rgb(8 13 18 / 0.45);
+    animation: fade 0.2s ease-out;
+  }
+  /* Nothing of the page behind it can be read. */
+  .sheet-private::backdrop {
+    background: var(--color-ground);
+  }
+  .needle-settles {
+    animation: settle 1.5s var(--ease-settle) both;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(0.75rem) scale(0.98);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes settle {
+  0% {
+    left: 6%;
+  }
+  45% {
+    left: 66%;
+  }
+  72% {
+    left: 45%;
+  }
+  100% {
+    left: 50%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
     transition: none !important;
+    animation: none !important;
   }
 }

@@ -72,6 +72,7 @@ export const auditActions: Record<string, string> = {
   'lot.released': 'Lot released',
   'lot.rejected': 'Lot rejected',
   'inspection.started': 'Inspection started',
+  'inspection.corrected': 'Measurements corrected',
   'inspection.completed': 'Inspection completed',
   'inspection.cancelled': 'Inspection cancelled',
   'nonconformity.reported': 'Nonconformity reported',

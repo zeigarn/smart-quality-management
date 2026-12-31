@@ -25,14 +25,21 @@ export function ReportsPage() {
     <>
       <PageTitle title="Reports" />
       <FilterBar>
+        {/* The fields keep an unfinished date. The report waits for a complete one. */}
         <Input
           label="From"
           name="from"
           type="date"
-          value={from}
-          onChange={(e) => filters.set('from', e.target.value)}
+          defaultValue={from}
+          onChange={(e) => e.target.value && filters.set('from', e.target.value)}
         />
-        <Input label="To" name="to" type="date" value={to} onChange={(e) => filters.set('to', e.target.value)} />
+        <Input
+          label="To"
+          name="to"
+          type="date"
+          defaultValue={to}
+          onChange={(e) => e.target.value && filters.set('to', e.target.value)}
+        />
         <Select
           label="Product"
           name="product"
@@ -47,14 +54,14 @@ export function ReportsPage() {
           ))}
         </Select>
       </FilterBar>
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="mt-9 grid items-start gap-9 lg:grid-cols-[5fr_6fr]">
         <Panel title="Defect types by number of nonconformities">
           <Loaded query={defects}>
             {(rows) => {
               if (rows.length === 0) return <Empty>No nonconformities in these days.</Empty>
               const most = Math.max(...rows.map((r) => r.nonconformities))
               return (
-                <ul className="grid gap-3">
+                <ul className="grid gap-5">
                   {rows.map((r) => (
                     <li key={r.defectTypeId}>
                       <div className="flex justify-between gap-3">
@@ -64,9 +71,9 @@ export function ReportsPage() {
                           <span className="text-muted">, {r.quantityAffected} parts</span>
                         </span>
                       </div>
-                      <div aria-hidden="true" className="mt-1 h-3 bg-wash">
+                      <div aria-hidden="true" className="mt-2 h-2 rounded-full bg-wash">
                         <div
-                          className="h-full rounded-r-sm bg-steel"
+                          className="h-full rounded-full bg-accent"
                           style={{ width: `${(r.nonconformities / most) * 100}%` }}
                         />
                       </div>

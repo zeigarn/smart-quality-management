@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { createContext, useContext, type ReactNode } from 'react'
 import { api, ApiError, data, type Role, type Schemas } from './api/client'
 
@@ -32,16 +32,14 @@ export function useMe(): Me {
   return me
 }
 
-export function useSignOut() {
-  const client = useQueryClient()
-  return async () => {
-    await data(api.DELETE('/api/session'))
-    switchPerson(client, null)
-  }
+/** Leaves with a new page, so that nothing of this person stays in memory. */
+export async function signOut() {
+  await data(api.DELETE('/api/session'))
+  window.location.assign('/')
 }
 
 /** Forgets the data of the person before, so it never shows up for the next one at the same computer. */
-export function switchPerson(client: QueryClient, me: Me | null) {
+export function switchPerson(client: QueryClient, me: Me) {
   client.setQueryData(['me'], me)
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' })
 }

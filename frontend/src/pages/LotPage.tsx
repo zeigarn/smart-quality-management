@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, data, type Schemas } from '../api/client'
+import { api, data, everything, type Schemas } from '../api/client'
 import { formatDate, formatTime } from '../format'
 import { ncNumber } from '../labels'
 import { useCan } from '../session'
 import { Button, ErrorMessage, Form, Input, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
-import { DataTable, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { BackLink, DataTable, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
 import { readReport, ReportFields } from '../ui/ReportFields'
+import { Sheet } from '../ui/sheet'
 import { InspectionTag, LotTag, NonconformityTag, SeverityText } from '../ui/tag'
 import { useRefresh } from './queries'
 
@@ -28,50 +29,50 @@ function Content({ lot }: { lot: Lot }) {
   const refresh = useRefresh()
   return (
     <>
-      <PageTitle title={`Lot ${lot.lotNumber}`} above={<TextLink to="/lots">Lots</TextLink>}>
+      <PageTitle title={`Lot ${lot.lotNumber}`} above={<BackLink to="/lots">Lots</BackLink>}>
         <LotTag status={lot.status} large />
       </PageTitle>
-      <div className="grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
-        <div className="grid min-w-0 gap-5">
+      <div className="grid items-start gap-9 lg:grid-cols-[1fr_17rem] lg:gap-x-10">
+        <div className="grid min-w-0 gap-9">
           <Inspections lot={lot} />
           <Panel
             title="Nonconformities"
             side={
-              lot.status !== 'REJECTED' &&
-              !reporting && (
+              lot.status !== 'REJECTED' && (
                 <Button look="secondary" onClick={() => setReporting(true)}>
                   Report a defect
                 </Button>
               )
             }
           >
-            {reporting && (
-              <div className="mb-4 border-b border-line pb-4">
-                <p className="mb-3">
-                  {lot.status === 'RELEASED'
-                    ? 'This lot is released. Your report takes the release back and puts the lot on hold.'
-                    : 'Your report puts the lot on hold.'}
-                </p>
-                <Form
-                  submit="Report defect"
-                  onCancel={() => setReporting(false)}
-                  onSubmit={async (values) => {
-                    const body = { lotId: lot.id, report: readReport(values) }
-                    await data(api.POST('/api/nonconformities', { body }))
-                    setReporting(false)
-                    await refresh()
-                  }}
-                >
-                  <ReportFields quantity={lot.quantity} />
-                </Form>
-              </div>
-            )}
             <Nonconformities lotId={lot.id} />
           </Panel>
+          {reporting && (
+            <Sheet title="Report a defect" onClose={() => setReporting(false)}>
+              <p className="mb-5">
+                {lot.status === 'RELEASED'
+                  ? 'This lot is released. Your report takes the release back and puts the lot on hold.'
+                  : 'Your report puts the lot on hold.'}
+              </p>
+              <Form
+                submit="Report defect"
+                done="Defect reported, lot on hold"
+                onSubmit={async (values) => {
+                  const body = { lotId: lot.id, report: readReport(values) }
+                  await data(api.POST('/api/nonconformities', { body }))
+                  setReporting(false)
+                  await refresh()
+                }}
+              >
+                <ReportFields quantity={lot.quantity} />
+              </Form>
+            </Sheet>
+          )}
           <History entityId={lot.id} />
         </div>
-        <div className="grid gap-5">
-          <Panel title="About this lot">
+        <div className="grid gap-9 max-lg:order-first">
+          {(lot.status === 'PENDING' || lot.status === 'ON_HOLD') && <Decision lot={lot} />}
+          <Panel title="About this lot" plain>
             <Facts
               items={[
                 [
@@ -89,7 +90,6 @@ function Content({ lot }: { lot: Lot }) {
               ]}
             />
           </Panel>
-          {(lot.status === 'PENDING' || lot.status === 'ON_HOLD') && <Decision lot={lot} />}
         </div>
       </div>
     </>
@@ -111,7 +111,7 @@ function Inspections({ lot }: { lot: Lot }) {
       await navigate(`/inspections/${started.summary.id}`)
     })
   const nonconformities = useNonconformitiesOf(lot.id)
-  const open = nonconformities.data?.items.some((n) => n.status !== 'CLOSED' && n.status !== 'CANCELLED')
+  const open = nonconformities.data?.some((n) => n.status !== 'CLOSED' && n.status !== 'CANCELLED')
   const undecided = lot.status === 'PENDING' || lot.status === 'ON_HOLD'
   const running = inspections.data?.some((i) => i.status === 'IN_PROGRESS')
   return (
@@ -143,7 +143,11 @@ function Inspections({ lot }: { lot: Lot }) {
                 {
                   name: 'Started',
                   oneLine: true,
-                  cell: (i) => <TextLink to={`/inspections/${i.id}`}>{formatTime(i.startedAt)}</TextLink>,
+                  cell: (i) => (
+                    <TextLink row to={`/inspections/${i.id}`}>
+                      {formatTime(i.startedAt)}
+                    </TextLink>
+                  ),
                 },
                 { name: 'By', cell: (i) => i.startedByName },
                 { name: 'Plan', cell: (i) => `Revision ${i.planRevision}` },
@@ -160,7 +164,7 @@ function Inspections({ lot }: { lot: Lot }) {
 function useNonconformitiesOf(lotId: string) {
   return useQuery({
     queryKey: ['nonconformities', { lotId }],
-    queryFn: () => data(api.GET('/api/nonconformities', { params: { query: { lotId } } })),
+    queryFn: () => everything((page) => api.GET('/api/nonconformities', { params: { query: { lotId, page } } })),
   })
 }
 
@@ -168,19 +172,23 @@ function Nonconformities({ lotId }: { lotId: string }) {
   const query = useNonconformitiesOf(lotId)
   return (
     <Loaded query={query}>
-      {(page) =>
-        page.items.length === 0 ? (
+      {(items) =>
+        items.length === 0 ? (
           <Empty>No defects have been reported for this lot.</Empty>
         ) : (
           <DataTable
             caption="Nonconformities of this lot"
-            rows={page.items}
+            rows={items}
             rowKey={(n) => n.id}
             columns={[
               {
                 name: 'Number',
                 oneLine: true,
-                cell: (n) => <TextLink to={`/nonconformities/${n.id}`}>{ncNumber(n.number)}</TextLink>,
+                cell: (n) => (
+                  <TextLink row to={`/nonconformities/${n.id}`}>
+                    {ncNumber(n.number)}
+                  </TextLink>
+                ),
               },
               { name: 'Defect', cell: (n) => n.defectTypeName },
               { name: 'Severity', cell: (n) => <SeverityText severity={n.severity} /> },
@@ -210,8 +218,8 @@ function Decision({ lot }: { lot: Lot }) {
           <div className="grid gap-4">
             {againstRelease.length > 0 ? (
               <div>
-                <p className="mb-1 font-medium">This lot cannot be released yet:</p>
-                <ul className="list-disc pl-5">
+                <p className="mb-2 font-medium">This lot cannot be released yet:</p>
+                <ul className="grid list-disc gap-1 pl-5">
                   {againstRelease.map((reason) => (
                     <li key={reason}>{reason}</li>
                   ))}
@@ -222,9 +230,10 @@ function Decision({ lot }: { lot: Lot }) {
                 Nothing stands in the way. {!can.decide && 'An engineer or a manager can release this lot.'}
               </p>
             )}
-            {can.decide && againstRelease.length === 0 && !rejecting && (
+            {can.decide && againstRelease.length === 0 && (
               <Form
                 submit="Release lot"
+                done="Lot released"
                 onSubmit={async (values) => {
                   await data(
                     api.POST('/api/lots/{lotId}/release', {
@@ -238,29 +247,27 @@ function Decision({ lot }: { lot: Lot }) {
                 <Input label="Note (optional)" name="note" />
               </Form>
             )}
-            {can.decide && againstRejection.length === 0 && !rejecting && (
+            {can.decide && againstRejection.length === 0 && (
               <Button look="danger" onClick={() => setRejecting(true)}>
                 Reject the whole lot
               </Button>
             )}
             {rejecting && (
-              <Form
-                submit="Reject lot"
-                look="danger"
-                onCancel={() => setRejecting(false)}
-                onSubmit={async (values) => {
-                  await data(
-                    api.POST('/api/lots/{lotId}/reject', {
-                      params,
-                      body: { note: values.text('note'), version: lot.version },
-                    }),
-                  )
-                  await refresh()
-                }}
-              >
-                <p>A rejected lot can never be released again.</p>
-                <TextArea label="Reason" name="note" />
-              </Form>
+              <Sheet title={`Reject lot ${lot.lotNumber}`} onClose={() => setRejecting(false)}>
+                <Form
+                  submit="Reject lot"
+                  done="Lot rejected"
+                  look="danger"
+                  onSubmit={async (values) => {
+                    const body = { note: values.text('note'), version: lot.version }
+                    await data(api.POST('/api/lots/{lotId}/reject', { params, body }))
+                    await refresh()
+                  }}
+                >
+                  <p>A rejected lot can never be released again.</p>
+                  <TextArea label="Reason" name="note" />
+                </Form>
+              </Sheet>
             )}
           </div>
         )}

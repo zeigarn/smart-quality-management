@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Route, Routes, useLocation } from 'react-router'
+import { Link, Route, Routes, useLocation } from 'react-router'
 import { roles } from './labels'
 import { AccountPage } from './pages/AccountPage'
 import { ActionPage } from './pages/ActionPage'
@@ -16,130 +16,93 @@ import { NonconformityPage } from './pages/NonconformityPage'
 import { ProductPage } from './pages/ProductPage'
 import { ProductsPage } from './pages/ProductsPage'
 import { ReportsPage } from './pages/ReportsPage'
-import { FirstPasswordPage, SignInPage } from './pages/SignInPage'
+import { FirstPasswordPage, SignInAgain, SignInPage } from './pages/SignInPage'
 import { UsersPage } from './pages/UsersPage'
-import { MeProvider, useCan, useMe, useMeQuery, useSignOut } from './session'
-import { Button } from './ui/form'
+import { MeProvider, signOut, useCan, useMe, useMeQuery, type Me } from './session'
+import { ErrorMessage, useSubmit } from './ui/form'
+import { Icon, type IconName } from './ui/icons'
 import { Empty, Loaded, PageTitle, TextLink } from './ui/layout'
+import { Notices } from './ui/notice'
+import { Sheet } from './ui/sheet'
 
 export function App() {
   const me = useMeQuery()
-  return (
-    <Loaded query={me}>
-      {(person) => {
-        if (!person) return <SignInPage />
-        if (person.mustChangePassword) return <FirstPasswordPage me={person} />
-        return (
-          <MeProvider me={person}>
-            <Shell />
-          </MeProvider>
-        )
-      }}
-    </Loaded>
-  )
+  /** Who used this page last. After a while without work the session ends, but what was typed should not. */
+  const [last, setLast] = useState<Me | null>(null)
+  if (me.data && me.data !== last) setLast(me.data)
+  const person = me.data ?? (me.data === null ? last : null)
+
+  if (person && !person.mustChangePassword)
+    return (
+      <Notices>
+        <MeProvider key={person.id} me={person}>
+          <Shell />
+        </MeProvider>
+        {me.data === null && <SignInAgain last={person} />}
+      </Notices>
+    )
+  return <Loaded query={me}>{(current) => (current ? <FirstPasswordPage me={current} /> : <SignInPage />)}</Loaded>
 }
 
-function useSections(): [string, string][] {
+type Section = [path: string, name: string, icon: IconName]
+
+function useSections(): Section[] {
   const can = useCan()
-  const sections: [string, string, boolean][] = [
-    ['/', 'Today', can.workOnQuality],
-    ['/lots', 'Lots', can.workOnQuality],
-    ['/nonconformities', 'Nonconformities', can.workOnQuality],
-    ['/corrective-actions', 'Corrective actions', can.workOnQuality],
-    ['/products', 'Products and plans', can.workOnQuality],
-    ['/defect-types', 'Defect types', can.decide],
-    ['/reports', 'Reports', can.decide],
-    ['/users', 'Accounts', can.manageUsers],
-    ['/audit-log', 'Audit log', can.readAudit],
+  const sections: [...Section, visible: boolean][] = [
+    ['/', 'Today', 'today', can.workOnQuality],
+    ['/lots', 'Lots', 'lots', can.workOnQuality],
+    ['/nonconformities', 'Nonconformities', 'nonconformities', can.workOnQuality],
+    ['/corrective-actions', 'Corrective actions', 'actions', can.workOnQuality],
+    ['/products', 'Products and plans', 'products', can.workOnQuality],
+    ['/defect-types', 'Defect types', 'defects', can.decide],
+    ['/reports', 'Reports', 'reports', can.decide],
+    ['/users', 'Accounts', 'accounts', can.manageUsers],
+    ['/audit-log', 'Audit log', 'audit', can.readAudit],
   ]
-  return sections.filter(([, , visible]) => visible).map(([path, name]) => [path, name])
+  return sections.filter(([, , , visible]) => visible).map(([path, name, icon]) => [path, name, icon])
+}
+
+/** An inspection has its own address, but belongs to a lot. The first page of an administrator are the accounts. */
+function useIsHere() {
+  const { pathname } = useLocation()
+  const can = useCan()
+  return (path: string) =>
+    path === '/'
+      ? pathname === '/'
+      : pathname.startsWith(path) ||
+        (path === '/lots' && pathname.startsWith('/inspections/')) ||
+        (path === '/users' && pathname === '/' && can.manageUsers)
 }
 
 function Shell() {
-  const me = useMe()
   const can = useCan()
-  const sections = useSections()
-  const signOut = useSignOut()
-  const location = useLocation()
-  const [menuFor, setMenuFor] = useState<string | null>(null)
-  // The menu belongs to the page on which it was opened, so it closes with every step to another one.
-  const menuOpen = menuFor === location.pathname
-
+  const { pathname } = useLocation()
   // A new page starts at the top, also for someone who uses the keyboard or a screen reader.
   const main = useRef<HTMLElement>(null)
-  const shown = useRef(location.pathname)
+  const shown = useRef(pathname)
   useEffect(() => {
-    if (shown.current === location.pathname) return
-    shown.current = location.pathname
+    if (shown.current === pathname) return
+    shown.current = pathname
     window.scrollTo(0, 0)
     if (!main.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true })
-  }, [location.pathname])
+  }, [pathname])
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="min-h-dvh pb-(--dock) lg:grid lg:grid-cols-[16rem_1fr]">
       <a
         href="#main"
-        className="sr-only z-20 rounded bg-paper p-3 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="sr-only z-20 rounded-xl bg-raised p-3 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Skip to the content
       </a>
-      <header className="border-b border-line bg-paper lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:py-5">
-          <p className="flex items-center gap-2.5 leading-tight font-bold">
-            <img src="/favicon.svg" alt="" className="size-8" />
-            Smart Quality Management
-          </p>
-          <Button
-            look="secondary"
-            className="lg:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="menu"
-            onClick={() => setMenuFor(menuOpen ? null : location.pathname)}
-          >
-            Menu
-          </Button>
-        </div>
-        <div id="menu" className={`${menuOpen ? 'block' : 'hidden'} lg:flex lg:min-h-0 lg:flex-1 lg:flex-col`}>
-          <nav aria-label="Main" className="px-2 pb-3 lg:flex-1 lg:overflow-y-auto">
-            <ul>
-              {sections.map(([path, name]) => (
-                <li key={path}>
-                  <NavLink
-                    to={path}
-                    end={path === '/'}
-                    className={({ isActive }) =>
-                      `block rounded border-l-4 px-3 py-2 font-medium ${
-                        // An inspection has its own address, but belongs to a lot.
-                        isActive || (path === '/lots' && location.pathname.startsWith('/inspections/'))
-                          ? 'border-steel bg-wash text-steel-strong'
-                          : 'border-transparent hover:bg-wash/60'
-                      }`
-                    }
-                  >
-                    {name}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="border-t border-line px-4 py-3">
-            <p className="font-semibold break-words">{me.fullName}</p>
-            <p className="mb-2 text-sm text-muted">{roles[me.role]}</p>
-            <div className="flex items-center gap-4">
-              <TextLink to="/account">Password</TextLink>
-              <button
-                type="button"
-                className="min-h-8 font-medium text-steel underline decoration-line underline-offset-3 hover:decoration-current"
-                onClick={() => void signOut()}
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-      <main id="main" ref={main} tabIndex={-1} className="min-w-0 outline-none px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-        <div className="mx-auto max-w-6xl">
+      <Sidebar />
+      <main
+        id="main"
+        ref={main}
+        tabIndex={-1}
+        className="min-w-0 px-4 pt-7 pb-10 outline-none sm:px-8 lg:pt-11 lg:pr-10 lg:pl-6"
+      >
+        <div className="mx-auto max-w-5xl">
           <Routes>
             {can.workOnQuality && (
               <>
@@ -166,6 +129,119 @@ function Shell() {
           </Routes>
         </div>
       </main>
+      <Dock />
+    </div>
+  )
+}
+
+function Sidebar() {
+  const sections = useSections()
+  const isHere = useIsHere()
+  return (
+    <header className="sticky top-0 hidden h-dvh flex-col px-4 py-6 lg:flex">
+      <p className="mb-7 flex items-center gap-3 px-2.5 leading-tight font-semibold">
+        <img src="/favicon.svg" alt="" className="size-9" />
+        <span>
+          Smart Quality
+          <br />
+          Management
+        </span>
+      </p>
+      <nav aria-label="Main" className="-mx-1 flex-1 overflow-y-auto px-1">
+        <ul className="grid gap-0.5">
+          {sections.map(([path, name, icon]) => (
+            <li key={path}>
+              <Link
+                to={path}
+                aria-current={isHere(path) ? 'page' : undefined}
+                className={`flex min-h-10 items-center gap-3 rounded-xl px-3 font-medium transition-colors ${
+                  isHere(path) ? 'bg-paper text-accent shadow-surface' : 'text-ink hover:bg-paper/60'
+                }`}
+              >
+                <Icon name={icon} className={`size-5 ${isHere(path) ? '' : 'text-muted'}`} />
+                {name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <Person />
+    </header>
+  )
+}
+
+function Person() {
+  const me = useMe()
+  const { error, pending, run } = useSubmit()
+  return (
+    <div className="mt-4 px-3">
+      <p className="font-semibold break-words">{me.fullName}</p>
+      <p className="text-sm text-muted">{roles[me.role]}</p>
+      <div className="mt-1.5 flex items-center gap-5">
+        <TextLink to="/account">Password</TextLink>
+        <button
+          type="button"
+          disabled={pending}
+          className="min-h-9 font-medium text-accent underline decoration-accent/30 underline-offset-3 hover:decoration-current"
+          onClick={() => void run(signOut)}
+        >
+          Sign out
+        </button>
+      </div>
+      <ErrorMessage error={error} />
+    </div>
+  )
+}
+
+/** On a phone: the pages for the daily work within reach of the thumb, and the rest behind "More". */
+function Dock() {
+  const { pathname } = useLocation()
+  const sections = useSections()
+  const isHere = useIsHere()
+  /** The menu belongs to the page on which it was opened, so it closes with every step to another one. */
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const direct = sections.slice(0, 3)
+  const rest = sections.slice(3)
+  const inRest = pathname === '/account' || rest.some(([path]) => isHere(path))
+  const item = (here: boolean) =>
+    `flex h-15 flex-col items-center justify-center gap-0.5 text-xs font-medium ${here ? 'text-accent' : 'text-muted'}`
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+      <nav aria-label="Main" className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col px-1">
+        {direct.map(([path, name, icon]) => (
+          <Link key={path} to={path} aria-current={isHere(path) ? 'page' : undefined} className={item(isHere(path))}>
+            <Icon name={icon} className="size-5.5" />
+            {name}
+          </Link>
+        ))}
+        <button type="button" aria-haspopup="dialog" className={item(inRest)} onClick={() => setOpenOn(pathname)}>
+          <Icon name="more" className="size-5.5" />
+          More
+        </button>
+      </nav>
+      {openOn === pathname && (
+        <Sheet title="More" onClose={() => setOpenOn(null)}>
+          {rest.length > 0 && (
+            <ul className="mb-5 divide-y divide-line border-y border-line">
+              {rest.map(([path, name, icon]) => (
+                <li key={path}>
+                  <Link
+                    to={path}
+                    aria-current={isHere(path) ? 'page' : undefined}
+                    className="flex min-h-13 items-center gap-3.5 text-base font-medium"
+                    onClick={() => setOpenOn(null)}
+                  >
+                    <Icon name={icon} className="size-5.5 text-accent" />
+                    <span className="flex-1">{name}</span>
+                    <Icon name="next" className="size-4.5 text-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Person />
+        </Sheet>
+      )}
     </div>
   )
 }

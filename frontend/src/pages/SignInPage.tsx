@@ -1,48 +1,82 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { api, data } from '../api/client'
-import { switchPerson, useSignOut, type Me } from '../session'
-import { Button, Form, Input } from '../ui/form'
+import { signOut, switchPerson, type Me } from '../session'
+import { Button, ErrorMessage, Form, Input, useSubmit } from '../ui/form'
+import { SignGauge } from '../ui/gauge'
 import { PageTitle } from '../ui/layout'
+import { Sheet } from '../ui/sheet'
 
-function Card({ children }: { children: ReactNode }) {
+function Frame({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto grid min-h-dvh max-w-md content-center px-4 py-10">
-      <div className="rounded-md border border-line bg-paper p-6 sm:p-8">
-        <p className="mb-6 flex items-center gap-2.5 leading-tight font-bold">
-          <img src="/favicon.svg" alt="" className="size-8" />
-          Smart Quality Management
-        </p>
-        {children}
-      </div>
+    <main className="mx-auto grid min-h-dvh max-w-sm content-center px-5 py-10">
+      <SignGauge />
+      <p className="mt-3 mb-10 text-center font-semibold">Smart Quality Management</p>
+      {children}
     </main>
   )
 }
 
 export function SignInPage() {
-  const client = useQueryClient()
   return (
-    <Card>
+    <Frame>
       <PageTitle title="Sign in" />
-      <Form
-        submit="Sign in"
-        onSubmit={async (values) => {
-          const body = { email: values.text('email'), password: values.text('password') }
-          switchPerson(client, await data(api.POST('/api/session', { body })))
-        }}
-      >
-        <Input label="E-mail address" name="email" type="email" autoComplete="username" autoFocus />
-        <Input label="Password" name="password" type="password" autoComplete="current-password" />
-      </Form>
-      <p className="mt-5 text-sm text-muted">Forgot your password? Your administrator can give you a new one.</p>
-    </Card>
+      <SignInForm />
+      <p className="mt-6 text-sm text-muted">Forgot your password? Your administrator can give you a new one.</p>
+    </Frame>
   )
 }
 
-export function PasswordForm({ onDone, submit }: { onDone: (me: Me) => void; submit: string }) {
+function SignInForm({ last }: { last?: Me }) {
+  const client = useQueryClient()
+  return (
+    <Form
+      submit="Sign in"
+      onSubmit={async (values) => {
+        const body = { email: values.text('email'), password: values.text('password') }
+        const me = await data(api.POST('/api/session', { body }))
+        if (me.id !== last?.id) return switchPerson(client, me)
+        client.setQueryData(['me'], me)
+        await client.invalidateQueries()
+      }}
+    >
+      <Input
+        label="E-mail address"
+        name="email"
+        type="email"
+        autoComplete="username"
+        defaultValue={last?.email}
+        autoFocus
+      />
+      <Input
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        data-first={last ? true : undefined}
+      />
+    </Form>
+  )
+}
+
+/** The session ended while somebody was working. The page stays as it is behind this, with everything typed so far. */
+export function SignInAgain({ last }: { last: Me }) {
+  return (
+    <Sheet title="Sign in again" isPrivate>
+      <p className="mb-5 text-muted">
+        You were signed out because nothing happened for a while, or because your account was changed. What you typed is
+        still there.
+      </p>
+      <SignInForm last={last} />
+    </Sheet>
+  )
+}
+
+export function PasswordForm({ onDone, submit, done }: { onDone: (me: Me) => void; submit: string; done?: string }) {
   return (
     <Form
       submit={submit}
+      done={done}
       onSubmit={async (values) => {
         const body = { currentPassword: values.text('currentPassword'), newPassword: values.text('newPassword') }
         onDone(await data(api.PUT('/api/me/password', { body })))
@@ -62,19 +96,20 @@ export function PasswordForm({ onDone, submit }: { onDone: (me: Me) => void; sub
 
 export function FirstPasswordPage({ me }: { me: Me }) {
   const client = useQueryClient()
-  const signOut = useSignOut()
+  const { error, run } = useSubmit()
   return (
-    <Card>
+    <Frame>
       <PageTitle title="Choose your password" />
-      <p className="mb-4">
+      <p className="mb-6">
         Welcome, {me.fullName}. Your current password is temporary, so replace it before you start.
       </p>
       <PasswordForm submit="Save password" onDone={(changed) => client.setQueryData(['me'], changed)} />
-      <div className="mt-3">
-        <Button look="secondary" onClick={() => void signOut()}>
+      <div className="mt-3 grid gap-3">
+        <Button look="secondary" className="justify-self-start" onClick={() => void run(signOut)}>
           Sign out
         </Button>
+        <ErrorMessage error={error} />
       </div>
-    </Card>
+    </Frame>
   )
 }

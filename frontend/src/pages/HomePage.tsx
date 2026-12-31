@@ -3,21 +3,23 @@ import { Link } from 'react-router'
 import { api, data } from '../api/client'
 import { formatDate } from '../format'
 import { caNumber } from '../labels'
-import { useCan, useMe } from '../session'
+import { useCan } from '../session'
 import { buttonClass } from '../ui/form'
+import { Icon } from '../ui/icons'
 import { DataTable, Empty, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
 
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
 export function HomePage() {
-  const me = useMe()
   const can = useCan()
   return (
     <>
-      <PageTitle title="Today" above={me.fullName}>
+      <PageTitle title="Today" above={weekday.format(new Date())}>
         <Link to="/lots/new" className={buttonClass()}>
           New lot
         </Link>
       </PageTitle>
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-9 lg:grid-cols-[3fr_2fr] lg:gap-x-10">
         {can.decide && <Attention />}
         <MyTasks />
         <Waiting />
@@ -54,7 +56,7 @@ function Attention() {
               '/nonconformities?status=IN_PROGRESS',
             ],
             [s.lotsOnHold, 'lot is on hold', 'lots are on hold', '/lots?status=ON_HOLD'],
-            [s.overdueTasks, 'task is overdue', 'tasks are overdue', '/corrective-actions?status=IN_PROGRESS'],
+            [s.overdueTasks, 'task is overdue', 'tasks are overdue', '/corrective-actions?status=NOT_CLOSED'],
             [
               s.actionsToVerify,
               'corrective action waits for verification',
@@ -62,17 +64,21 @@ function Attention() {
               '/corrective-actions?status=VERIFICATION',
             ],
           ]
+          const waiting = lines.filter(([count]) => count > 0)
+          if (waiting.length === 0) return <Empty>Nothing waits for you. Every decision is made and carried out.</Empty>
           return (
-            <ul className="divide-y divide-line">
-              {lines.map(([count, one, many, to]) => (
+            <ul className="-mx-5 -my-5 divide-y divide-line sm:-mx-6 sm:-my-6">
+              {waiting.map(([count, one, many, to]) => (
                 <li key={to}>
-                  <Link to={to} className="flex items-baseline gap-3 py-2 hover:bg-wash/60">
-                    <span
-                      className={`w-10 text-right text-xl font-bold tabular-nums ${count === 0 ? 'text-muted' : 'text-steel'}`}
-                    >
+                  <Link
+                    to={to}
+                    className="flex min-h-16 items-center gap-4 px-5 transition-colors hover:bg-ground/70 sm:px-6"
+                  >
+                    <span className="min-w-5 text-right text-[1.75rem] leading-none font-semibold tracking-tight text-accent tabular-nums">
                       {count}
                     </span>
-                    <span className={count === 0 ? 'text-muted' : ''}>{count === 1 ? one : many}</span>
+                    <span className="flex-1 text-base font-medium">{count === 1 ? one : many}</span>
+                    <Icon name="next" className="size-4.5 text-muted" />
                   </Link>
                 </li>
               ))}
@@ -93,11 +99,11 @@ function MyTasks() {
           items.length === 0 ? (
             <Empty>You have no open tasks.</Empty>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="grid gap-4">
               {items.map((task) => (
-                <li key={task.id} className="py-2">
+                <li key={task.id}>
                   <TextLink to={`/corrective-actions/${task.actionId}`}>{task.description}</TextLink>
-                  <p className="text-sm text-muted">
+                  <p className="mt-0.5 text-sm text-muted">
                     <span className={task.overdue ? 'font-semibold text-stop' : ''}>
                       {task.overdue ? 'Overdue since' : 'Due on'} {formatDate(task.dueOn)}
                     </span>
@@ -134,7 +140,11 @@ function Waiting() {
                   {
                     name: 'Lot',
                     oneLine: true,
-                    cell: (lot) => <TextLink to={`/lots/${lot.id}`}>{lot.lotNumber}</TextLink>,
+                    cell: (lot) => (
+                      <TextLink row to={`/lots/${lot.id}`}>
+                        {lot.lotNumber}
+                      </TextLink>
+                    ),
                   },
                   { name: 'Product', cell: (lot) => `${lot.productCode} ${lot.productName}` },
                   { name: 'Produced', oneLine: true, cell: (lot) => formatDate(lot.producedOn) },

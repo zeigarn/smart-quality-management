@@ -1,21 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useParams } from 'react-router'
-import { api, data, type Schemas } from '../api/client'
+import { api, ApiError, data, type Schemas } from '../api/client'
 import { formatLimits, formatTime, parseNumber } from '../format'
 import { ncNumber } from '../labels'
-import { useCan } from '../session'
+import { useCan, useMe } from '../session'
 import { Button, ErrorMessage, Form, TextArea, useSubmit } from '../ui/form'
 import { Gauge, isWithin } from '../ui/gauge'
-import { Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { History } from '../ui/History'
+import { BackLink, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { useNotify } from '../ui/notice'
 import { readReport, ReportFields } from '../ui/ReportFields'
+import { Sheet } from '../ui/sheet'
 import { InspectionTag } from '../ui/tag'
+import { changes, readDraft, writeDraft, type Entries } from './draft'
 import { useRefresh } from './queries'
 
 type Inspection = Schemas['InspectionView']
 type Characteristic = Schemas['CharacteristicDetails']
-/** What stands in the fields, by characteristic and sample. "yes" and "no" for the checks without a number. */
-type Entries = Record<string, string>
 
 const place = (characteristicId: string, sampleNo: number) => `${characteristicId}/${sampleNo}`
 const samples = (c: Characteristic) => Array.from({ length: c.sampleSize }, (_, i) => i + 1)
@@ -25,8 +27,10 @@ export function InspectionPage() {
   const inspection = useQuery({
     queryKey: ['inspections', id],
     queryFn: () => data(api.GET('/api/inspections/{id}', { params: { path: { id } } })),
-    // New data must not replace what someone is typing. The page asks for it after its own changes.
+    // Someone may be measuring on another device, so this page never starts with values from before.
+    gcTime: 0,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
   return (
     <Loaded query={inspection}>
@@ -34,7 +38,7 @@ export function InspectionPage() {
         <>
           <PageTitle
             title={`Inspection of lot ${value.summary.lotNumber}`}
-            above={<TextLink to={`/lots/${value.summary.lotId}`}>Lot {value.summary.lotNumber}</TextLink>}
+            above={<BackLink to={`/lots/${value.summary.lotId}`}>Lot {value.summary.lotNumber}</BackLink>}
           >
             <InspectionTag status={value.summary.status} result={value.summary.result} large />
           </PageTitle>
@@ -51,7 +55,7 @@ export function InspectionPage() {
 
 function Finished({ inspection: { summary, plan, measurements } }: { inspection: Inspection }) {
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-8">
       <Panel>
         <Facts
           items={[
@@ -73,25 +77,26 @@ function Finished({ inspection: { summary, plan, measurements } }: { inspection:
       </Panel>
       {plan.characteristics.map((c) => (
         <Panel key={c.id} title={c.name} side={<span className="text-muted">{formatLimits(c)}</span>}>
-          <ol className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
+          <ol className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:grid-cols-5">
             {samples(c).map((sampleNo) => {
               const m = measurements.find((x) => x.characteristicId === c.id && x.sampleNo === sampleNo)
               return (
                 <li key={sampleNo}>
-                  <p className="flex justify-between gap-2 tabular-nums">
+                  <p className="mb-1 flex items-baseline justify-between gap-2 tabular-nums">
                     <span className="text-muted">{sampleNo}</span>
-                    <span className={m && !m.conforming ? 'font-bold text-stop' : 'font-medium'}>
+                    <span className={`text-lg font-semibold ${m && !m.conforming ? 'text-stop' : ''}`}>
                       {m ? (m.numericValue ?? (m.attributeOk ? 'OK' : 'Not OK')) : 'No value'}
                     </span>
                   </p>
                   {c.kind === 'NUMERIC' && <Gauge value={m?.numericValue ?? null} limits={c} />}
-                  {m && !m.conforming && <p className="text-sm text-stop">Does not conform</p>}
+                  {m && !m.conforming && <p className="text-sm font-medium text-stop">Does not conform</p>}
                 </li>
               )
             })}
           </ol>
         </Panel>
       ))}
+      <History entityId={summary.id} />
     </div>
   )
 }
@@ -107,37 +112,54 @@ function toEntries(inspection: Inspection): Entries {
 
 type Judgement = 'empty' | 'unreadable' | 'conforms' | 'fails'
 
+/** Why the server would not accept a number, or null. */
+export function objection(text: string) {
+  const number = parseNumber(text)
+  if (number === null) return 'Not a number'
+  if (/[.,]\d{5,}\s*$/.test(text)) return 'At most 4 decimals'
+  return Math.abs(number) >= 1e8 ? 'Too large' : null
+}
+
 export function judge(c: Characteristic, text: string): Judgement {
   if (text.trim() === '') return 'empty'
   if (c.kind === 'ATTRIBUTE') return text === 'yes' ? 'conforms' : 'fails'
-  const number = parseNumber(text)
-  if (number === null) return 'unreadable'
-  return isWithin(number, c) ? 'conforms' : 'fails'
+  if (objection(text)) return 'unreadable'
+  return isWithin(Number(parseNumber(text)), c) ? 'conforms' : 'fails'
 }
 
+const isStale = (error: unknown) => error instanceof ApiError && error.code === 'stale'
+
 function Measuring({ inspection }: { inspection: Inspection }) {
-  const { summary, plan } = inspection
+  const me = useMe()
   const client = useQueryClient()
   const refresh = useRefresh()
   const can = useCan()
-  const [entries, setEntries] = useState(() => toEntries(inspection))
+  const notify = useNotify()
+  /**
+   * The saved state that the fields are based on. Every request names its version, and not that of newer data that the
+   * page may have loaded in the meantime. Otherwise a save could remove what someone else has measured.
+   */
+  const [base, setBase] = useState(inspection)
+  const { summary, plan } = base
+  const [entries, setEntries] = useState<Entries>(() => ({ ...toEntries(base), ...readDraft(summary.id, me.id) }))
   const [step, setStep] = useState<'measuring' | 'describing' | 'cancelling'>('measuring')
+  const [conflict, setConflict] = useState(false)
   const { error, pending, run } = useSubmit()
   const grid = useRef<HTMLDivElement>(null)
 
   const all = plan.characteristics.flatMap((c) =>
-    samples(c).map((n) => ({
-      c,
-      n,
-      text: entries[place(c.id, n)] ?? '',
-      judgement: judge(c, entries[place(c.id, n)] ?? ''),
-    })),
+    samples(c).map((n) => {
+      const text = entries[place(c.id, n)] ?? ''
+      return { c, n, text, judgement: judge(c, text) }
+    }),
   )
   const count = (j: Judgement) => all.filter((x) => x.judgement === j).length
   const failing = count('fails')
   const missing = count('empty') + count('unreadable')
-  const saved = JSON.stringify(toEntries(inspection)) === JSON.stringify(cleaned(entries))
+  const unsaved = changes(toEntries(base), entries)
+  const saved = Object.keys(unsaved).length === 0
 
+  useEffect(() => writeDraft(summary.id, me.id, unsaved))
   useEffect(() => {
     if (saved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -156,17 +178,35 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         numericValue: c.kind === 'NUMERIC' ? parseNumber(text) : null,
         attributeOk: c.kind === 'ATTRIBUTE' ? text === 'yes' : null,
       }))
-    const result = await data(
-      api.PUT('/api/inspections/{id}/measurements', { params, body: { measurements, version: summary.version } }),
-    )
-    client.setQueryData(['inspections', summary.id], result)
+    const body = { measurements, version: summary.version }
+    const result = await data(api.PUT('/api/inspections/{id}/measurements', { params, body }))
+    setBase(result)
     return result.summary.version
   }
 
   async function complete(nonconformity: Schemas['NonconformityReport'] | null) {
-    const version = saved ? summary.version : await save()
-    await data(api.POST('/api/inspections/{id}/complete', { params, body: { nonconformity, version } }))
+    try {
+      const version = saved ? summary.version : await save()
+      await data(api.POST('/api/inspections/{id}/complete', { params, body: { nonconformity, version } }))
+    } catch (e) {
+      // The values have to be looked at again before anyone completes this.
+      if (isStale(e)) {
+        setStep('measuring')
+        setConflict(true)
+      }
+      throw e
+    }
+    writeDraft(summary.id, me.id, {})
     await refresh()
+  }
+
+  /** The values of the others, with the own unsaved ones on top. */
+  async function merge() {
+    const fresh = await data(api.GET('/api/inspections/{id}', { params }))
+    client.setQueryData(['inspections', summary.id], fresh)
+    setBase(fresh)
+    setEntries({ ...toEntries(fresh), ...unsaved })
+    setConflict(false)
   }
 
   /** Enter goes to the next field, so a row of measurements needs no mouse. */
@@ -177,15 +217,16 @@ function Measuring({ inspection }: { inspection: Inspection }) {
     fields[fields.indexOf(event.target) + 1]?.focus()
   }
 
+  const close = () => setStep('measuring')
   return (
     <>
-      <p className="mb-4 text-muted">
+      <p className="-mt-4 mb-8 text-muted">
         {summary.productCode} {summary.productName}, plan revision {plan.revision}, started by {summary.startedByName}
       </p>
-      <div ref={grid} onKeyDown={next} className="grid gap-4">
+      <div ref={grid} onKeyDown={next} className="grid gap-8">
         {plan.characteristics.map((c) => (
-          <Panel key={c.id} title={c.name} side={<span className="font-medium">{formatLimits(c)}</span>}>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+          <Panel key={c.id} title={c.name} side={<span className="font-medium text-muted">{formatLimits(c)}</span>}>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-5">
               {samples(c).map((n) => (
                 <Sample
                   key={n}
@@ -200,73 +241,87 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         ))}
       </div>
 
-      {step === 'describing' && (
-        <div className="mt-5">
-          <Panel title="Describe the nonconformity">
-            <p className="mb-4">
-              {failing === 1 ? '1 value does' : `${failing} values do`} not conform. Completing the inspection rejects
-              the lot and puts it on hold.
-            </p>
-            <Form
-              submit="Reject lot and complete"
-              onCancel={() => setStep('measuring')}
-              onSubmit={(values) => complete(readReport(values))}
-            >
-              <ReportFields quantity={summary.lotQuantity} />
-            </Form>
-          </Panel>
+      {can.decide && (
+        <div className="mt-8 px-1">
+          <Button look="danger" onClick={() => setStep('cancelling')}>
+            Cancel inspection
+          </Button>
         </div>
+      )}
+
+      {step === 'describing' && failing > 0 && (
+        <Sheet title="Describe the nonconformity" onClose={close}>
+          <p className="mb-5">
+            {failing === 1 ? '1 value does' : `${failing} values do`} not conform. Completing the inspection rejects the
+            lot and puts it on hold.
+          </p>
+          <Form
+            submit="Reject lot and complete"
+            done="Inspection completed, lot on hold"
+            onSubmit={(values) => complete(readReport(values))}
+          >
+            <ReportFields quantity={summary.lotQuantity} />
+          </Form>
+        </Sheet>
       )}
       {step === 'cancelling' && (
-        <div className="mt-5">
-          <Panel title="Cancel this inspection">
-            <Form
-              submit="Cancel inspection"
-              look="danger"
-              onCancel={() => setStep('measuring')}
-              onSubmit={async (values) => {
-                const body = { reason: values.text('reason'), version: summary.version }
-                await data(api.POST('/api/inspections/{id}/cancel', { params, body }))
-                await refresh()
-              }}
-            >
-              <p>For an inspection that was started by mistake. Its values then count for nothing.</p>
-              <TextArea label="Reason" name="reason" />
-            </Form>
-          </Panel>
-        </div>
+        <Sheet title="Cancel this inspection" onClose={close}>
+          <Form
+            submit="Cancel inspection"
+            done="Inspection cancelled"
+            look="danger"
+            onSubmit={async (values) => {
+              const body = { reason: values.text('reason'), version: summary.version }
+              await data(api.POST('/api/inspections/{id}/cancel', { params, body }))
+              writeDraft(summary.id, me.id, {})
+              await refresh()
+            }}
+          >
+            <p>
+              For an inspection that was started by mistake. It then counts for nothing. This is not possible when a
+              saved value is outside its limits.
+            </p>
+            <TextArea label="Reason" name="reason" />
+          </Form>
+        </Sheet>
       )}
-      {step === 'measuring' && (
-        <div className="sticky bottom-0 -mx-4 mt-5 border-t border-line bg-paper px-4 py-3 sm:mx-0 sm:rounded-t-md sm:border-x">
-          <ErrorMessage error={error} />
-          {error?.code === 'stale' && (
-            <Button
-              look="secondary"
-              className="my-2"
-              onClick={() =>
-                void run(async () => {
-                  const fresh = await data(api.GET('/api/inspections/{id}', { params }))
-                  client.setQueryData(['inspections', summary.id], fresh)
-                  setEntries(toEntries(fresh))
-                })
-              }
-            >
-              Load the current values
-            </Button>
+
+      <div className="sticky bottom-[calc(var(--dock)+0.75rem)] z-10 mt-8 overflow-hidden rounded-2xl bg-raised/90 shadow-bar backdrop-blur-xl">
+        <div aria-hidden="true" className="h-1 bg-line">
+          <div
+            className={`h-full transition-[width] duration-500 ${failing > 0 ? 'bg-stop' : 'bg-go'}`}
+            style={{ width: `${((all.length - missing) / all.length) * 100}%` }}
+          />
+        </div>
+        <div className="grid gap-3 px-4 py-3.5 sm:px-5">
+          {!conflict && <ErrorMessage error={error} />}
+          {(conflict || isStale(error)) && (
+            <div role="alert" className="grid justify-items-start gap-3 rounded-xl bg-hold-wash p-4 text-hold">
+              <p className="font-medium">
+                Someone else saved values for this inspection. Load them first. Your unsaved values stay in their
+                fields.
+              </p>
+              <Button look="secondary" disabled={pending} onClick={() => void run(merge)}>
+                Load the values of the others
+              </Button>
+            </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <p role="status" className="tabular-nums">
-              {all.length - missing} of {all.length} values
-              {failing > 0 && <span className="font-semibold text-stop">, {failing} outside the limits</span>}
+              <span className="font-semibold">
+                {all.length - missing} of {all.length}
+              </span>{' '}
+              values
+              {failing > 0 && ', '}
+              {failing > 0 && <span className="font-semibold text-stop">{failing} outside the limits</span>}
               {saved ? '' : ', not saved yet'}
             </p>
-            <div className="flex flex-wrap gap-2">
-              {can.decide && (
-                <Button look="danger" onClick={() => setStep('cancelling')}>
-                  Cancel inspection
-                </Button>
-              )}
-              <Button look="secondary" disabled={pending || saved} onClick={() => void run(save)}>
+            <div className="flex gap-2.5">
+              <Button
+                look="secondary"
+                disabled={pending || saved}
+                onClick={() => void run(save).then((worked) => worked && notify('Values saved'))}
+              >
                 Save
               </Button>
               <Button
@@ -278,20 +333,8 @@ function Measuring({ inspection }: { inspection: Inspection }) {
             </div>
           </div>
         </div>
-      )}
+      </div>
     </>
-  )
-}
-
-/** Like the saved values: without empty fields, and "20,0" as the number it means. */
-function cleaned(entries: Entries): Entries {
-  return Object.fromEntries(
-    Object.entries(entries)
-      .filter(([, text]) => text.trim() !== '')
-      .map(([key, text]) => {
-        const number = parseNumber(text)
-        return [key, number === null ? text : String(number)]
-      }),
   )
 }
 
@@ -309,18 +352,21 @@ function Sample({
   const judgement = judge(c, text)
   const label = `${c.name}, sample ${sampleNo}`
   const id = `m-${c.id}-${sampleNo}`
-  const verdict = { empty: '', unreadable: 'Not a number', conforms: 'OK', fails: 'Outside the limits' }[judgement]
 
   if (c.kind === 'ATTRIBUTE') {
     return (
-      <fieldset>
-        <legend className="mb-1 text-sm text-muted">Sample {sampleNo}</legend>
-        <div className="grid grid-cols-2 overflow-hidden rounded border border-field">
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-sm text-muted">Sample {sampleNo}</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-ground p-1">
           {(['yes', 'no'] as const).map((value) => (
             <label
               key={value}
-              className={`relative flex min-h-11 cursor-pointer items-center justify-center text-center font-semibold has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-steel ${
-                text !== value ? 'bg-paper' : value === 'yes' ? 'bg-go-wash text-go' : 'bg-stop-wash text-stop'
+              className={`relative flex min-h-10 items-center justify-center rounded-lg text-center font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                text !== value
+                  ? 'text-muted hover:text-ink'
+                  : value === 'yes'
+                    ? 'bg-go-wash text-go shadow-surface'
+                    : 'bg-stop-wash text-stop shadow-surface'
               }`}
             >
               <input
@@ -338,28 +384,36 @@ function Sample({
       </fieldset>
     )
   }
+  const wrong = judgement === 'fails' || judgement === 'unreadable'
+  const verdict = { empty: '', unreadable: objection(text), conforms: 'OK', fails: 'Outside the limits' }[judgement]
   return (
-    <div>
-      <label htmlFor={id} className="mb-1 flex justify-between gap-2 text-sm text-muted">
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-sm text-muted">
         <span aria-hidden="true">Sample {sampleNo}</span>
         <span className="sr-only">{label}</span>
       </label>
-      <input
-        id={id}
-        inputMode="decimal"
-        autoComplete="off"
-        value={text}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={judgement === 'fails' || judgement === 'unreadable' || undefined}
-        aria-describedby={`${id}-verdict`}
-        className={`min-h-11 w-full rounded border px-3 text-lg font-semibold tabular-nums ${
-          judgement === 'fails' || judgement === 'unreadable' ? 'border-2 border-stop text-stop' : 'border-field'
+      <div
+        className={`rounded-xl border bg-raised transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${
+          wrong ? 'border-stop ring-1 ring-stop' : 'border-field hover:border-ink'
         }`}
-      />
-      <Gauge value={judgement === 'empty' ? null : parseNumber(text)} limits={c} />
+      >
+        <input
+          id={id}
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={wrong || undefined}
+          aria-describedby={`${id}-verdict`}
+          className={`w-full rounded-t-xl bg-transparent px-3 pt-2 pb-0.5 text-[1.375rem] leading-8 font-semibold tabular-nums outline-none ${wrong ? 'text-stop' : ''}`}
+        />
+        <div className="px-3 pb-2">
+          <Gauge value={judgement === 'empty' ? null : parseNumber(text)} limits={c} />
+        </div>
+      </div>
       <p
         id={`${id}-verdict`}
-        className={`mt-0.5 min-h-5 text-sm ${judgement === 'conforms' ? 'text-go' : 'font-medium text-stop'}`}
+        className={`mt-1 min-h-5 text-sm font-medium ${judgement === 'conforms' ? 'text-go' : 'text-stop'}`}
       >
         {verdict}
       </p>
