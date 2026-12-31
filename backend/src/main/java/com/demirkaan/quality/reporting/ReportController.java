@@ -36,6 +36,9 @@ class ReportController {
 
     record InspectionCount(UUID productId, String productCode, String productName, long completed, long rejected) {}
 
+    /** @param month the first day of the month in which the lots were produced */
+    record MonthCount(LocalDate month, long inspected, long rejected) {}
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -100,6 +103,33 @@ class ReportController {
                 .param("start", start(from, to))
                 .param("end", end(to))
                 .query(InspectionCount.class)
+                .list();
+    }
+
+    /** Lots by month of production: how many were inspected, and how many of them an inspection rejected. */
+    @GetMapping("/months")
+    public List<MonthCount> months(
+            @RequestParam LocalDate from,
+            @RequestParam LocalDate to,
+            @RequestParam(required = false) @Nullable UUID productId) {
+        start(from, to);
+        end(to);
+        return jdbc.sql("""
+                select cast(date_trunc('month', l.produced_on) as date) as month,
+                       count(*) as inspected, count(*) filter (where i.rejected) as rejected
+                from lot l
+                cross join lateral (
+                  select bool_or(result = 'REJECTED') as rejected
+                  from inspection where lot_id = l.id and status = 'COMPLETED') i
+                where l.produced_on between :from and :to and i.rejected is not null
+                  and (cast(:product as uuid) is null or l.product_id = :product)
+                group by month
+                order by month
+                """)
+                .param("from", from)
+                .param("to", to)
+                .param("product", productId)
+                .query(MonthCount.class)
                 .list();
     }
 

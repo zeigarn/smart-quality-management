@@ -82,6 +82,10 @@ public class Scenario {
     }
 
     public Answer lot(String productId) {
+        return lot(productId, "2026-12-01");
+    }
+
+    public Answer lot(String productId, String producedOn) {
         return operator()
                 .post(
                         "/api/lots",
@@ -93,7 +97,7 @@ public class Scenario {
                                 "quantity",
                                 100,
                                 "producedOn",
-                                "2026-12-01"))
+                                producedOn))
                 .expect(201);
     }
 

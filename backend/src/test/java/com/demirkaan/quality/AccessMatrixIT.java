@@ -139,7 +139,8 @@ class AccessMatrixIT {
             new Rule("POST", "/api/tasks/{id}/complete", NOTE, STAFF),
             new Rule("GET", "/api/reports/summary", null, ENGINEERS),
             new Rule("GET", "/api/reports/defects?from=2026-01-01&to=2026-01-31", null, ENGINEERS),
-            new Rule("GET", "/api/reports/inspections?from=2026-01-01&to=2026-01-31", null, ENGINEERS));
+            new Rule("GET", "/api/reports/inspections?from=2026-01-01&to=2026-01-31", null, ENGINEERS),
+            new Rule("GET", "/api/reports/months?from=2026-01-01&to=2026-01-31", null, ENGINEERS));
 
     @Autowired
     TestUsers users;

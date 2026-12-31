@@ -695,6 +695,24 @@
         "required" : [ "attributeOk", "characteristicId", "conforming", "numericValue", "recordedByName", "sampleNo" ],
         "type" : "object"
       },
+      "MonthCount" : {
+        "properties" : {
+          "inspected" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "month" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "rejected" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "inspected", "month", "rejected" ],
+        "type" : "object"
+      },
       "NonconformityReport" : {
         "properties" : {
           "defectTypeId" : {
@@ -2900,6 +2918,52 @@
                 "schema" : {
                   "items" : {
                     "$ref" : "#/components/schemas/InspectionCount"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "report-controller" ]
+      }
+    },
+    "/api/reports/months" : {
+      "get" : {
+        "operationId" : "months",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "productId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/MonthCount"
                   },
                   "type" : "array"
                 }

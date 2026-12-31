@@ -84,4 +84,37 @@ class ReportIT {
                 .get("/api/reports/defects?from=%s&to=%s".formatted(today, yesterday))
                 .expect(400, "invalid");
     }
+
+    @Test
+    void theMonthsCountEachInspectedLotOnceWhereItWasProduced() {
+        String product = scenario.product().id();
+        scenario.releasedPlan(product);
+        // Rejected, reworked and accepted: one lot with two inspections.
+        String reworked = scenario.lot(product, "2025-03-31").id();
+        scenario.settled(scenario.rejected(reworked), "REWORK");
+        scenario.accepted(reworked);
+        scenario.accepted(scenario.lot(product, "2025-03-01").id());
+        scenario.accepted(scenario.lot(product, "2025-05-10").id());
+        // Not inspected, not completed, and outside the days.
+        scenario.lot(product, "2025-04-10");
+        scenario.measured(scenario.lot(product, "2025-04-11").id(), false);
+        scenario.accepted(scenario.lot(product, "2025-05-11").id());
+
+        String address = "/api/reports/months?productId=%s&from=%s&to=%s";
+        JsonNode months = scenario.engineer()
+                .get(address.formatted(product, "2025-03-01", "2025-05-10"))
+                .expect(200)
+                .body();
+        assertThat(months.valueStream()
+                        .map(row -> "%s %s %s"
+                                .formatted(
+                                        row.path("month").asString(),
+                                        row.path("inspected").asInt(),
+                                        row.path("rejected").asInt())))
+                .containsExactly("2025-03-01 2 1", "2025-05-01 1 0");
+
+        scenario.engineer()
+                .get(address.formatted(product, "2025-05-10", "2025-03-01"))
+                .expect(400, "invalid");
+    }
 }
