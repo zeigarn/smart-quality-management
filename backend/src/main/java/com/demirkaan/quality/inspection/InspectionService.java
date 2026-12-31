@@ -17,12 +17,14 @@ import com.demirkaan.quality.shared.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -96,13 +98,35 @@ class InspectionService {
         PlanDetails plan = catalog.plan(inspection.planId());
         List<MeasurementView> before = measurements.list(id);
         List<String> corrections = corrections(plan, before, values);
+        String entered = entered(plan, before, values);
         measurements.replace(id, plan, values, user.id());
         inspections.touch(id);
+        if (!entered.isEmpty()) {
+            audit.record(user, "inspection.measured", "inspection", id, Map.of("values", entered));
+        }
         if (!corrections.isEmpty()) {
             audit.record(
                     user, "inspection.corrected", "inspection", id, Map.of("changes", String.join("; ", corrections)));
         }
         return queries.get(id);
+    }
+
+    /** Values for samples that had none, for example "Length (1: 149.9, 2: 150.1)". Of these only the log knows later. */
+    private static String entered(PlanDetails plan, List<MeasurementView> before, List<MeasurementInput> values) {
+        Set<String> known = before.stream()
+                .map(old -> old.characteristicId() + "/" + old.sampleNo())
+                .collect(Collectors.toSet());
+        return plan.characteristics().stream()
+                .map(characteristic -> values.stream()
+                        .filter(value -> value.characteristicId().equals(characteristic.id()))
+                        .filter(value -> !known.contains(value.characteristicId() + "/" + value.sampleNo()))
+                        .sorted(Comparator.comparingInt(MeasurementInput::sampleNo))
+                        .map(value -> value.sampleNo() + ": " + text(value.numericValue(), value.attributeOk()))
+                        .collect(Collectors.collectingAndThen(
+                                Collectors.joining(", "),
+                                list -> list.isEmpty() ? "" : characteristic.name() + " (" + list + ")")))
+                .filter(line -> !line.isEmpty())
+                .collect(Collectors.joining("; "));
     }
 
     /** Values that were saved before and are different now. A first entry is no correction. */

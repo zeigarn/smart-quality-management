@@ -197,6 +197,30 @@ class InspectionIT {
         assertThat(changes).endsWith(", sample 2: 20.05, now 20.01").doesNotContain("sample 1");
     }
 
+    /** The row of a value names only the last author. The first one and the time are in the log. */
+    @Test
+    void whoEnteredAValueFirstIsStillKnownAfterACorrection() {
+        Answer started = scenario.start(scenario.lot().id());
+        Answer first =
+                save(started, scenario.values(started, 20.0, 20.05, true)).expect(200);
+        users.another(Role.MANAGER)
+                .put(
+                        "/api/inspections/" + inspectionId(started) + "/measurements",
+                        scenario.values(first, 20.0, 20.01, true))
+                .expect(200);
+        List<String> log =
+                jdbc.sql("""
+                        select u.full_name || ' ' || e.action || ' ' || coalesce(e.details ->> 'values', '')
+                        from audit_event e join app_user u on u.id = e.actor_id
+                        where e.entity_id = ?::uuid order by e.id
+                        """).param(inspectionId(started)).query(String.class).list();
+        assertThat(log)
+                .containsExactly(
+                        "Test OPERATOR inspection.started ",
+                        "Test OPERATOR inspection.measured Diameter (1: 20, 2: 20.05); No scratches (1: OK)",
+                        "Test MANAGER inspection.corrected ");
+    }
+
     @Test
     void aReportWithoutABadValueIsRefused() {
         Answer measured = scenario.measured(scenario.lot().id(), true);

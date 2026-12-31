@@ -27,7 +27,7 @@ export function AuditPage() {
     <>
       <PageTitle title="Audit log" />
       <p className="-mt-4 mb-7 max-w-prose text-muted">
-        Everything that was changed or decided, by whom and when. Entries cannot be changed or deleted.
+        What was changed or decided, by whom and when. Nobody can change or delete an entry with this application.
       </p>
       <Panel>
         <Loaded query={events}>
