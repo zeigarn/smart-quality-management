@@ -52,7 +52,7 @@ This is no proof against the operator. The application connects as the owner of 
 - **Locking somebody out.** Ten wrong attempts block an account for up to 15 minutes, also for its owner. That is the price of the protection against guessing. One address can block five accounts in this way before it is refused itself.
 - **The counters after a restart.** They are in memory.
 - **No second factor**, no sign-in through a company directory, and no password reset by e-mail. An administrator resets passwords.
-- **No outside security test.** Someone else has reviewed the code of version 1.0.0, but nobody has tried to break into the application.
+- **No security test by specialists.** Nobody has tried to break into the application.
 
 ## Before you use it with real data
 
