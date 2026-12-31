@@ -1,0 +1,44 @@
+package com.demirkaan.quality.nonconformity;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What the nonconformities of a lot mean for its release.
+ *
+ * @param inspectionsUsedAsIs rejected inspections whose parts may be used as they are, with approval
+ * @param lastReworkAt when the last rework was finished
+ * @param partsRemoved whether parts were scrapped or returned
+ */
+public record LotFindings(
+        boolean anyOpen,
+        Set<UUID> inspectionsUsedAsIs,
+        @Nullable Instant lastReworkAt,
+        boolean partsRemoved) {
+
+    static LotFindings of(Collection<Nonconformity> all) {
+        return new LotFindings(
+                all.stream().anyMatch(n -> !n.status().isFinal()),
+                all.stream()
+                        .filter(n -> isClosedAs(n, Disposition.USE_AS_IS))
+                        .map(Nonconformity::inspectionId)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet()),
+                all.stream()
+                        .filter(n -> isClosedAs(n, Disposition.REWORK))
+                        .map(Nonconformity::closedAt)
+                        .filter(Objects::nonNull)
+                        .max(Instant::compareTo)
+                        .orElse(null),
+                all.stream().anyMatch(n -> isClosedAs(n, Disposition.SCRAP) || isClosedAs(n, Disposition.RETURN)));
+    }
+
+    private static boolean isClosedAs(Nonconformity n, Disposition disposition) {
+        return n.status() == NonconformityStatus.CLOSED && n.disposition() == disposition;
+    }
+}
