@@ -34,7 +34,7 @@ export function ProductPage() {
     <Loaded query={product}>
       {(p) => (
         <>
-          <PageTitle title={p.name} above={<TextLink to="/products">Products and plans</TextLink>}>
+          <PageTitle title={`${p.code} ${p.name}`} above={<TextLink to="/products">Products and plans</TextLink>}>
             {can.decide && p.active && plans.isSuccess && !plans.data.some((plan) => plan.status === 'DRAFT') && (
               <Button onClick={() => void create()} disabled={pending}>
                 {plans.data.length === 0 ? 'Create inspection plan' : 'New revision'}

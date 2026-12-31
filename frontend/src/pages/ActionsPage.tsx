@@ -6,7 +6,7 @@ import { formatDate } from '../format'
 import { actionStatuses, caNumber, type ActionStatus } from '../labels'
 import { useCan, useMe } from '../session'
 import { Button, Form, Input, options, Select } from '../ui/form'
-import { DataTable, Empty, FilterBar, Loaded, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+import { DataTable, FilterBar, Loaded, NoMatch, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
 import { ActionTag } from '../ui/tag'
 import { usePeople, useRefresh } from './queries'
 
@@ -54,7 +54,7 @@ export function ActionsPage() {
           {(page) => (
             <>
               {page.items.length === 0 ? (
-                <Empty>No corrective action matches.</Empty>
+                <NoMatch filters={filters}>No corrective actions yet.</NoMatch>
               ) : (
                 <DataTable
                   caption="Corrective actions"
@@ -63,6 +63,7 @@ export function ActionsPage() {
                   columns={[
                     {
                       name: 'Number',
+                      oneLine: true,
                       cell: (a) => <TextLink to={`/corrective-actions/${a.id}`}>{caNumber(a.number)}</TextLink>,
                     },
                     { name: 'Title', cell: (a) => a.title },
@@ -70,6 +71,7 @@ export function ActionsPage() {
                     { name: 'Open tasks', number: true, cell: (a) => a.openTasks },
                     {
                       name: 'Next due',
+                      oneLine: true,
                       cell: (a) =>
                         a.nextDueOn && (
                           <span className={a.overdue ? 'font-semibold text-stop' : ''}>

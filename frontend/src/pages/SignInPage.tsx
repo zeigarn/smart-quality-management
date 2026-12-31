@@ -9,7 +9,10 @@ function Card({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto grid min-h-dvh max-w-md content-center px-4 py-10">
       <div className="rounded-md border border-line bg-paper p-6 sm:p-8">
-        <img src="/favicon.svg" alt="" className="mb-5 size-10" />
+        <p className="mb-6 flex items-center gap-2.5 leading-tight font-bold">
+          <img src="/favicon.svg" alt="" className="size-8" />
+          Smart Quality Management
+        </p>
         {children}
       </div>
     </main>

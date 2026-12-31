@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router'
 import { roles } from './labels'
 import { AccountPage } from './pages/AccountPage'
@@ -65,8 +65,14 @@ function Shell() {
   // The menu belongs to the page on which it was opened, so it closes with every step to another one.
   const menuOpen = menuFor === location.pathname
 
+  // A new page starts at the top, also for someone who uses the keyboard or a screen reader.
+  const main = useRef<HTMLElement>(null)
+  const shown = useRef(location.pathname)
   useEffect(() => {
+    if (shown.current === location.pathname) return
+    shown.current = location.pathname
     window.scrollTo(0, 0)
+    if (!main.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true })
   }, [location.pathname])
 
   return (
@@ -103,7 +109,10 @@ function Shell() {
                     end={path === '/'}
                     className={({ isActive }) =>
                       `block rounded border-l-4 px-3 py-2 font-medium ${
-                        isActive ? 'border-steel bg-wash text-steel-strong' : 'border-transparent hover:bg-wash/60'
+                        // An inspection has its own address, but belongs to a lot.
+                        isActive || (path === '/lots' && location.pathname.startsWith('/inspections/'))
+                          ? 'border-steel bg-wash text-steel-strong'
+                          : 'border-transparent hover:bg-wash/60'
                       }`
                     }
                   >
@@ -129,7 +138,7 @@ function Shell() {
           </div>
         </div>
       </header>
-      <main id="main" className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+      <main id="main" ref={main} tabIndex={-1} className="min-w-0 outline-none px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
         <div className="mx-auto max-w-6xl">
           <Routes>
             {can.workOnQuality && (

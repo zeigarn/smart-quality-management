@@ -76,6 +76,7 @@ export function UsersPage() {
                 { name: 'Account', cell: (u) => (u.active ? 'Active' : <span className="text-muted">Closed</span>) },
                 {
                   name: 'Change',
+                  action: true,
                   cell: (u) => (
                     <Button look="secondary" aria-label={`Change ${u.fullName}`} onClick={() => setEditing(u.id)}>
                       Change

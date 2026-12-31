@@ -142,6 +142,7 @@ function Inspections({ lot }: { lot: Lot }) {
               columns={[
                 {
                   name: 'Started',
+                  oneLine: true,
                   cell: (i) => <TextLink to={`/inspections/${i.id}`}>{formatTime(i.startedAt)}</TextLink>,
                 },
                 { name: 'By', cell: (i) => i.startedByName },
@@ -178,6 +179,7 @@ function Nonconformities({ lotId }: { lotId: string }) {
             columns={[
               {
                 name: 'Number',
+                oneLine: true,
                 cell: (n) => <TextLink to={`/nonconformities/${n.id}`}>{ncNumber(n.number)}</TextLink>,
               },
               { name: 'Defect', cell: (n) => n.defectTypeName },

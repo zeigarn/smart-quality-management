@@ -3,7 +3,7 @@ import { api, data } from '../api/client'
 import { formatTime } from '../format'
 import { ncNumber, nonconformityStatuses, severities, type NonconformityStatus, type Severity } from '../labels'
 import { Input, options, Select } from '../ui/form'
-import { DataTable, Empty, FilterBar, Loaded, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+import { DataTable, FilterBar, Loaded, NoMatch, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
 import { NonconformityTag, SeverityText } from '../ui/tag'
 import { useDefectTypes } from './queries'
 
@@ -71,7 +71,7 @@ export function NonconformitiesPage() {
           {(page) => (
             <>
               {page.items.length === 0 ? (
-                <Empty>No nonconformity matches. Defects are reported on the page of a lot.</Empty>
+                <NoMatch filters={filters}>No nonconformities yet. Defects are reported on the page of a lot.</NoMatch>
               ) : (
                 <DataTable
                   caption="Nonconformities"
@@ -80,13 +80,18 @@ export function NonconformitiesPage() {
                   columns={[
                     {
                       name: 'Number',
+                      oneLine: true,
                       cell: (n) => <TextLink to={`/nonconformities/${n.id}`}>{ncNumber(n.number)}</TextLink>,
                     },
-                    { name: 'Lot', cell: (n) => <TextLink to={`/lots/${n.lotId}`}>{n.lotNumber}</TextLink> },
+                    {
+                      name: 'Lot',
+                      oneLine: true,
+                      cell: (n) => <TextLink to={`/lots/${n.lotId}`}>{n.lotNumber}</TextLink>,
+                    },
                     { name: 'Product', cell: (n) => n.productName },
                     { name: 'Defect', cell: (n) => n.defectTypeName },
                     { name: 'Severity', cell: (n) => <SeverityText severity={n.severity} /> },
-                    { name: 'Reported', cell: (n) => formatTime(n.reportedAt) },
+                    { name: 'Reported', oneLine: true, cell: (n) => formatTime(n.reportedAt) },
                     { name: 'Status', cell: (n) => <NonconformityTag status={n.status} /> },
                   ]}
                 />

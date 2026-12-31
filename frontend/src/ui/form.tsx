@@ -160,8 +160,12 @@ export function Form({ onSubmit, submit, look, children, onCancel }: FormProps) 
   const { error, pending, run } = useSubmit()
   function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const values = new Values(new FormData(event.currentTarget))
-    void run(() => onSubmit(values))
+    const form = event.currentTarget
+    const values = new Values(new FormData(form))
+    void run(() => onSubmit(values)).then(() => {
+      // After the messages have been drawn. The person continues where something has to be corrected.
+      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid]')?.focus())
+    })
   }
   return (
     <Errors value={error}>

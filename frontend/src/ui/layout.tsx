@@ -36,19 +36,21 @@ export function Panel({ title, side, children }: { title?: string; side?: ReactN
 /** Names and values. Empty values are left out. */
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-      {items
-        .filter(([, value]) => value !== null && value !== undefined && value !== '')
-        .map(([name, value]) => (
-          <div
-            key={name}
-            className={`min-w-0 ${typeof value === 'string' && value.length > 60 ? 'sm:col-span-2' : ''}`}
-          >
-            <dt className="text-sm text-muted">{name}</dt>
-            <dd className="break-words whitespace-pre-line">{value}</dd>
-          </div>
-        ))}
-    </dl>
+    <div className="@container">
+      <dl className="grid gap-x-6 gap-y-3 @md:grid-cols-2">
+        {items
+          .filter(([, value]) => value !== null && value !== undefined && value !== '')
+          .map(([name, value]) => (
+            <div
+              key={name}
+              className={`min-w-0 ${typeof value === 'string' && value.length > 60 ? '@md:col-span-2' : ''}`}
+            >
+              <dt className="text-sm text-muted">{name}</dt>
+              <dd className="break-words whitespace-pre-line">{value}</dd>
+            </div>
+          ))}
+      </dl>
+    </div>
   )
 }
 
@@ -81,7 +83,7 @@ export function Loaded<T>({ query, children }: { query: UseQueryResult<T, Error>
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-4 text-muted">{children}</p>
+  return <p className="text-muted">{children}</p>
 }
 
 interface Column<T> {
@@ -89,6 +91,10 @@ interface Column<T> {
   /** The first column names the row, so it becomes the headline of the card on a phone. */
   cell: (row: T) => ReactNode
   number?: boolean
+  /** For numbers and dates, which are hard to read when they are broken into two lines. */
+  oneLine?: boolean
+  /** A button that says itself what it does, so its column has no visible heading. */
+  action?: boolean
 }
 
 /** A table on a wide screen, and one card per row on a narrow one. */
@@ -113,7 +119,7 @@ export function DataTable<T>({
             <tr className="border-b border-line">
               {columns.map((c) => (
                 <th key={c.name} scope="col" className={`px-3 py-2 text-sm font-semibold text-muted ${align(c)}`}>
-                  {c.name}
+                  {c.action ? <span className="sr-only">{c.name}</span> : c.name}
                 </th>
               ))}
             </tr>
@@ -139,6 +145,12 @@ export function DataTable<T>({
               {others.map((c) => {
                 const value = c.cell(row)
                 if (value === null || value === '') return null
+                if (c.action)
+                  return (
+                    <div key={c.name} className="col-span-2 mt-2">
+                      {value}
+                    </div>
+                  )
                 return (
                   <div key={c.name} className="col-span-2 grid grid-cols-subgrid items-baseline">
                     <dt className="text-muted">{c.name}</dt>
@@ -154,12 +166,15 @@ export function DataTable<T>({
   )
 }
 
-const align = (c: { number?: boolean }) => (c.number ? 'text-right tabular-nums' : '')
+const align = (c: { number?: boolean; oneLine?: boolean; action?: boolean }) =>
+  `${c.number ? 'text-right tabular-nums' : c.action ? 'text-right' : ''} ${c.oneLine ? 'whitespace-nowrap' : ''}`
 
 /** Keeps the filters of a list in the address, so a list can be bookmarked and "back" works. */
 export function useFilters() {
   const [params, setParams] = useSearchParams()
   return {
+    active: [...params.keys()].some((name) => name !== 'page'),
+    clear: () => setParams({}),
     get: (name: string) => params.get(name) ?? '',
     page: Math.max(0, Number(params.get('page')) || 0),
     set(name: string, value: string) {
@@ -175,6 +190,19 @@ export function useFilters() {
       )
     },
   }
+}
+
+/** For a list that is empty: because of the filters, or because there is nothing yet. */
+export function NoMatch({ filters, children }: { filters: ReturnType<typeof useFilters>; children: ReactNode }) {
+  if (!filters.active) return <Empty>{children}</Empty>
+  return (
+    <div className="grid justify-items-start gap-3">
+      <Empty>Nothing matches these filters.</Empty>
+      <Button look="secondary" onClick={filters.clear}>
+        Clear the filters
+      </Button>
+    </div>
+  )
 }
 
 export function FilterBar({ children }: { children: ReactNode }) {

@@ -285,9 +285,10 @@ function Linked({ actionId }: { actionId: string }) {
               columns={[
                 {
                   name: 'Number',
+                  oneLine: true,
                   cell: (n) => <TextLink to={`/nonconformities/${n.id}`}>{ncNumber(n.number)}</TextLink>,
                 },
-                { name: 'Lot', cell: (n) => <TextLink to={`/lots/${n.lotId}`}>{n.lotNumber}</TextLink> },
+                { name: 'Lot', oneLine: true, cell: (n) => <TextLink to={`/lots/${n.lotId}`}>{n.lotNumber}</TextLink> },
                 { name: 'Defect', cell: (n) => n.defectTypeName },
                 { name: 'Status', cell: (n) => <NonconformityTag status={n.status} /> },
               ]}

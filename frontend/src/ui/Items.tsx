@@ -71,13 +71,14 @@ export function Items({
             rows={items}
             rowKey={(i) => i.id}
             columns={[
-              { name: 'Code', cell: codeCell ?? ((i) => i.code) },
+              { name: 'Code', oneLine: true, cell: codeCell ?? ((i) => i.code) },
               { name: 'Name', cell: (i) => i.name },
               { name: 'Use', cell: (i) => (i.active ? 'In use' : <span className="text-muted">Out of use</span>) },
               ...(canEdit
                 ? [
                     {
                       name: 'Change',
+                      action: true,
                       cell: (i: Item) => (
                         <Button look="secondary" aria-label={`Change ${i.code}`} onClick={() => setEditing(i.id)}>
                           Change

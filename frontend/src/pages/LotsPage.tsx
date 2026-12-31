@@ -4,7 +4,7 @@ import { api, data } from '../api/client'
 import { formatDate } from '../format'
 import { lotStatuses, type LotStatus } from '../labels'
 import { buttonClass, Input, options, Select } from '../ui/form'
-import { DataTable, Empty, FilterBar, Loaded, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
+import { DataTable, FilterBar, Loaded, NoMatch, PageTitle, Pages, Panel, TextLink, useFilters } from '../ui/layout'
 import { LotTag } from '../ui/tag'
 import { useProducts } from './queries'
 
@@ -66,16 +66,20 @@ export function LotsPage() {
           {(page) => (
             <>
               {page.items.length === 0 ? (
-                <Empty>No lot matches. Change the filters, or record a new lot.</Empty>
+                <NoMatch filters={filters}>No lots yet. Record the first one with “New lot”.</NoMatch>
               ) : (
                 <DataTable
                   caption="Lots"
                   rows={page.items}
                   rowKey={(lot) => lot.id}
                   columns={[
-                    { name: 'Lot', cell: (lot) => <TextLink to={`/lots/${lot.id}`}>{lot.lotNumber}</TextLink> },
+                    {
+                      name: 'Lot',
+                      oneLine: true,
+                      cell: (lot) => <TextLink to={`/lots/${lot.id}`}>{lot.lotNumber}</TextLink>,
+                    },
                     { name: 'Product', cell: (lot) => `${lot.productCode} ${lot.productName}` },
-                    { name: 'Produced', cell: (lot) => formatDate(lot.producedOn) },
+                    { name: 'Produced', oneLine: true, cell: (lot) => formatDate(lot.producedOn) },
                     { name: 'Quantity', number: true, cell: (lot) => lot.quantity },
                     { name: 'Status', cell: (lot) => <LotTag status={lot.status} /> },
                   ]}

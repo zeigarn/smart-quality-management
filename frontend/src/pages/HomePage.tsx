@@ -131,9 +131,13 @@ function Waiting() {
                 rows={page.items.slice(0, 8)}
                 rowKey={(lot) => lot.id}
                 columns={[
-                  { name: 'Lot', cell: (lot) => <TextLink to={`/lots/${lot.id}`}>{lot.lotNumber}</TextLink> },
+                  {
+                    name: 'Lot',
+                    oneLine: true,
+                    cell: (lot) => <TextLink to={`/lots/${lot.id}`}>{lot.lotNumber}</TextLink>,
+                  },
                   { name: 'Product', cell: (lot) => `${lot.productCode} ${lot.productName}` },
-                  { name: 'Produced', cell: (lot) => formatDate(lot.producedOn) },
+                  { name: 'Produced', oneLine: true, cell: (lot) => formatDate(lot.producedOn) },
                   { name: 'Quantity', number: true, cell: (lot) => lot.quantity },
                 ]}
               />

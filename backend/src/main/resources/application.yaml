@@ -13,6 +13,10 @@ spring:
     hibernate:
       # Flyway creates the tables. This only checks that the classes match them.
       ddl-auto: validate
+  web:
+    # The pages are in English, so the messages are too, whatever language the computer or the browser has.
+    locale: en
+    locale-resolver: fixed
   mvc:
     problemdetails:
       enabled: true
