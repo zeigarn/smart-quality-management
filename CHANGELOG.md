@@ -2,6 +2,21 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Reports: inspected lots by month of production, and how many of them an inspection rejected. In the API, `GET /api/reports/months`.
+- A value outside its limits says by how much, for example "0.011 mm over the limit".
+- The first page names the lots and nonconformities behind each number.
+- The sample data covers half a year.
+
+### Changed
+
+- A new look: a larger gauge with the limits written on it, the decision as the main thing on the page of a nonconformity, colours by urgency on the first page, plain status labels, a side bar with its own ground, smaller corners and a new sign for the application.
+- Reports show the last six months at first, not three.
+- The history of a nonconformity leaves out texts that already stand on the page.
+
 ## [1.0.1] - 2026-12-31
 
 Corrections after a technical review. The database is updated at the first start.

@@ -7,7 +7,7 @@ import { ncNumber } from '../labels'
 import { useCan } from '../session'
 import { Button, ErrorMessage, Form, Input, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
-import { BackLink, DataTable, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { BackLink, DataTable, Empty, Facts, Loaded, PageTitle, Panel, Signed, TextLink } from '../ui/layout'
 import { readReport, ReportFields } from '../ui/ReportFields'
 import { Sheet } from '../ui/sheet'
 import { InspectionTag, LotTag, NonconformityTag, SeverityText } from '../ui/tag'
@@ -81,10 +81,10 @@ function Content({ lot }: { lot: Lot }) {
                 ],
                 ['Quantity', `${lot.quantity} parts`],
                 ['Produced', formatDate(lot.producedOn)],
-                ['Recorded', `${formatTime(lot.createdAt)} by ${lot.createdByName}`],
+                ['Recorded', <Signed at={lot.createdAt} by={lot.createdByName} />],
                 [
                   lot.status === 'REJECTED' ? 'Rejected' : 'Released',
-                  lot.decidedAt && `${formatTime(lot.decidedAt)} by ${lot.decidedByName}`,
+                  lot.decidedAt && <Signed at={lot.decidedAt} by={lot.decidedByName} />,
                 ],
                 ['Note', lot.decisionNote],
               ]}

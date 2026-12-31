@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { formatTime } from '../format'
 import { Button, ErrorMessage } from './form'
 import { Icon } from './icons'
 
@@ -54,17 +55,24 @@ export function Panel({
   )
 }
 
+/** When something was done, and below it by whom. In one line the two would break at any place. */
+export const Signed = ({ at, by }: { at: string; by: string | null }) => (
+  <>
+    {formatTime(at)} <span className="block font-normal text-muted">by {by}</span>
+  </>
+)
+
 /** Names and values: side by side where there is little room, otherwise in two columns. Empty values are left out. */
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
     <div className="@container">
-      <dl className="grid gap-x-8 gap-y-2.5 @sm:grid-cols-2 @sm:gap-y-4">
+      <dl className="grid gap-x-8 gap-y-2.5 @sm:grid-cols-2 @sm:gap-y-3.5">
         {items
           .filter(([, value]) => value !== null && value !== undefined && value !== '')
           .map(([name, value]) => (
             <div
               key={name}
-              className={`min-w-0 @max-sm:grid @max-sm:grid-cols-[6.5rem_1fr] @max-sm:items-baseline @max-sm:gap-x-3 ${
+              className={`min-w-0 border-t border-line pt-2.5 @max-sm:grid @max-sm:grid-cols-[6.5rem_1fr] @max-sm:items-baseline @max-sm:gap-x-3 ${
                 typeof value === 'string' && value.length > 60 ? '@sm:col-span-2' : ''
               }`}
             >
@@ -287,7 +295,7 @@ export function StatusFilter({ filters, labels }: { filters: Filters; labels: Re
         {Object.entries({ '': 'All', ...labels }).map(([status, label]) => (
           <label
             key={status}
-            className={`relative inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
+            className={`relative inline-flex min-h-9 shrink-0 items-center rounded-xl px-3.5 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
               value === status ? 'bg-ink text-ground' : 'bg-paper shadow-surface hover:bg-wash'
             }`}
           >

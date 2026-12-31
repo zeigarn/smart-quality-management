@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatLimits, parseNumber } from '../src/format'
+import { formatDate, formatExcess, formatLimits, parseNumber } from '../src/format'
 import { changes, merge } from '../src/pages/draft'
+import { firstOf } from '../src/pages/HomePage'
 import { judge } from '../src/pages/InspectionPage'
+import { withGaps } from '../src/pages/ReportsPage'
 import { isWithin, needlePosition } from '../src/ui/gauge'
 import { details } from '../src/ui/History'
 
@@ -42,6 +44,21 @@ describe('limits', () => {
   })
 })
 
+describe('a value outside its limits', () => {
+  const diameter = { ...shaft, unit: 'mm' }
+  it.each([
+    [20.031, '0.011 mm over the limit'],
+    [19.9799, '0.0001 mm below the limit'],
+    [20.02, null],
+    [19.98, null],
+  ])('%d misses them by %j', (value, words) => expect(formatExcess(value, diameter)).toBe(words))
+
+  it('has only one limit to miss', () => {
+    expect(formatExcess(57.4, { lowerLimit: 58, upperLimit: null, unit: 'HRC' })).toBe('0.6 HRC below the limit')
+    expect(formatExcess(99, { lowerLimit: 58, upperLimit: null, unit: 'HRC' })).toBeNull()
+  })
+})
+
 describe('the needle of the gauge', () => {
   it('has the tolerance in the middle half', () => {
     expect(needlePosition(19.98, shaft)).toBeCloseTo(25)
@@ -52,6 +69,11 @@ describe('the needle of the gauge', () => {
   it('stays on the scale', () => {
     expect(needlePosition(500, shaft)).toBe(97)
     expect(needlePosition(-500, shaft)).toBe(3)
+  })
+
+  it('is seen to be outside, however little it is', () => {
+    expect(needlePosition(20.0201, shaft)).toBeGreaterThan(80)
+    expect(needlePosition(19.9799, shaft)).toBeLessThan(20)
   })
 
   it('works when both limits are the same', () => {
@@ -137,4 +159,28 @@ it('the history shows what people wrote, not identifiers', () => {
       after: { fullName: 'Olga', role: 'ENGINEER', active: false },
     }),
   ).toBe('Account: olga@example.com\nRole: Operator, now Quality engineer\nActive: Yes, now No')
+})
+
+it('the history does not repeat a text that the page already shows', () => {
+  const decided = { disposition: 'REWORK', reason: 'Enough material left' }
+  expect(details(decided, ['Enough material left', null])).toBe('Disposition: Rework')
+  expect(details(decided, ['Another reason'])).toBe('Disposition: Rework\nReason: Enough material left')
+})
+
+it('a month without a lot keeps its place on the time axis', () => {
+  const row = (month: string) => ({ month, inspected: 2, rejected: 1 })
+  expect(withGaps([row('2025-11-01'), row('2026-02-01')])).toEqual([
+    row('2025-11-01'),
+    { month: '2025-12-01', inspected: 0, rejected: 0 },
+    { month: '2026-01-01', inspected: 0, rejected: 0 },
+    row('2026-02-01'),
+  ])
+  expect(withGaps([])).toEqual([])
+})
+
+it('the first page names a few records and counts the others', () => {
+  expect(firstOf(['a'], 1)).toBe('a')
+  expect(firstOf(['a', 'b', 'c'], 3)).toBe('a, b, c')
+  expect(firstOf(['a', 'b', 'c', 'd'], 60)).toBe('a, b and 58 more')
+  expect(firstOf([], 2)).toBe('')
 })

@@ -4,16 +4,18 @@
 /*
  * Colours by meaning. The accent is the blue that toolmakers rub on a surface to see where it touches. The lot
  * colours are those of the tags that hang on parts in a workshop.
+ *
+ * Corners get smaller from the outside in: a surface, a field or button on it, and what lies inside a field.
  */
 @theme {
   --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
   --color-*: initial;
-  --color-ground: light-dark(#f2f4f7, #0c1014);
+  --color-ground: light-dark(#f4f6f8, #0c1014);
   --color-paper: light-dark(#ffffff, #161b21);
   --color-raised: light-dark(#ffffff, #1d232a);
   --color-ink: light-dark(#10171d, #edf1f4);
   --color-muted: light-dark(#586470, #a1adb8);
-  --color-line: light-dark(#e3e8ed, #29313a);
+  --color-line: light-dark(#dfe5ea, #29313a);
   --color-field: light-dark(#828f9b, #6d7a87);
   --color-accent: light-dark(#2142ab, #a3b8ff);
   --color-accent-strong: light-dark(#17307f, #c5d2ff);
@@ -25,6 +27,9 @@
   --color-go-wash: light-dark(#dcf3e5, #14301f);
   --color-stop: light-dark(#ab1f1b, #ffa199);
   --color-stop-wash: light-dark(#fde8e6, #3f1d1b);
+  --radius-2xl: 0.75rem;
+  --radius-xl: 0.5rem;
+  --radius-lg: 0.375rem;
   --shadow-surface:
     0 0 0 1px light-dark(rgb(16 23 29 / 0.05), rgb(255 255 255 / 0.06)),
     0 1px 2px light-dark(rgb(16 23 29 / 0.05), transparent);
@@ -99,7 +104,7 @@
     width: 100%;
     max-width: none;
     max-height: min(92dvh, 52rem);
-    border-radius: 1.5rem 1.5rem 0 0;
+    border-radius: 1rem 1rem 0 0;
     background: var(--color-raised);
     color: var(--color-ink);
     box-shadow: var(--shadow-sheet);
@@ -110,7 +115,7 @@
       width: calc(100% - 3rem);
       max-width: 36rem;
       height: fit-content;
-      border-radius: 1.5rem;
+      border-radius: 1rem;
       animation-name: sheet-in;
     }
   }

@@ -12,9 +12,9 @@ import {
   type Severity,
 } from '../labels'
 
-type Tone = 'plain' | 'wait' | 'go' | 'stop' | 'ended'
+export type Tone = 'plain' | 'wait' | 'go' | 'stop' | 'ended'
 
-const tones: Record<Tone, string> = {
+export const tones: Record<Tone, string> = {
   plain: 'bg-wash text-accent-strong',
   wait: 'bg-hold-wash text-hold',
   go: 'bg-go-wash text-go',
@@ -22,20 +22,15 @@ const tones: Record<Tone, string> = {
   ended: 'bg-ground text-muted',
 }
 
-/** Cut like the tag on a part, with a hole at one end. The words carry the meaning, the colour repeats it. */
+/** The words carry the meaning, the colour repeats it. */
 function Tag({ tone, large, children }: { tone: Tone; large?: boolean; children: string }) {
   return (
     <span
       className={`inline-flex items-center font-semibold whitespace-nowrap ${tones[tone]} ${
-        large
-          ? 'gap-2 rounded-l-[1.25rem] rounded-r-lg py-2 pr-4 pl-3 text-base'
-          : 'gap-1.5 rounded-l-xl rounded-r-md py-0.5 pr-2.5 pl-2 text-sm'
+        large ? 'gap-2.5 rounded-xl px-3.5 py-2 text-base' : 'gap-1.5 rounded-lg px-2 py-0.5 text-sm'
       }`}
     >
-      <span
-        aria-hidden="true"
-        className={`rounded-full bg-paper ring-1 ring-current ${large ? 'size-2.5' : 'size-1.5'}`}
-      />
+      <span aria-hidden="true" className={`rounded-full bg-current ${large ? 'size-2' : 'size-1.5'}`} />
       {children}
     </span>
   )

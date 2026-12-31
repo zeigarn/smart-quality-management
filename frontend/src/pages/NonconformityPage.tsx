@@ -8,7 +8,7 @@ import { useCan, useMe } from '../session'
 import { ActionFields } from '../ui/ActionFields'
 import { Button, ErrorMessage, Form, Input, options, Select, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
-import { BackLink, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { BackLink, Empty, Facts, Loaded, PageTitle, Panel, Signed, TextLink } from '../ui/layout'
 import { useNotify } from '../ui/notice'
 import { Sheet } from '../ui/sheet'
 import { NonconformityTag, SeverityText } from '../ui/tag'
@@ -32,34 +32,33 @@ export function NonconformityPage() {
           >
             <NonconformityTag status={n.status} large />
           </PageTitle>
-          <div className="grid items-start gap-9 lg:grid-cols-2 lg:gap-x-10">
-            <div className="grid min-w-0 gap-9">
-              <Panel title="What was found">
-                <p className="mb-5 max-w-prose text-base break-words whitespace-pre-line">{n.description}</p>
-                <Facts
-                  items={[
-                    ['Product', `${n.productCode} ${n.productName}`],
-                    ['Severity', <SeverityText severity={n.severity} />],
-                    ['Parts affected', n.quantityAffected],
-                    ['Parts removed from the lot', n.quantityRemoved],
-                    [
-                      'Found by',
-                      n.inspectionId ? (
-                        <TextLink to={`/inspections/${n.inspectionId}`}>Inspection</TextLink>
-                      ) : (
-                        'Report by hand'
-                      ),
-                    ],
-                    ['Reported', `${formatTime(n.reportedAt)} by ${n.reportedByName}`],
-                  ]}
-                />
-              </Panel>
-              <CorrectiveAction n={n} />
-            </div>
-            <div className="grid min-w-0 gap-9">
-              <Decision key={n.status} n={n} />
-              <History entityId={n.id} />
-            </div>
+          <div className="grid items-start gap-9 lg:grid-cols-[5fr_7fr] lg:gap-x-12">
+            <Panel title="What was found" plain>
+              <p className="mb-5 max-w-prose text-base break-words whitespace-pre-line">{n.description}</p>
+              <Facts
+                items={[
+                  ['Product', `${n.productCode} ${n.productName}`],
+                  ['Severity', <SeverityText severity={n.severity} />],
+                  ['Parts affected', n.quantityAffected],
+                  ['Parts removed from the lot', n.quantityRemoved],
+                  [
+                    'Found by',
+                    n.inspectionId ? (
+                      <TextLink to={`/inspections/${n.inspectionId}`}>Inspection</TextLink>
+                    ) : (
+                      'Report by hand'
+                    ),
+                  ],
+                  ['Reported', <Signed at={n.reportedAt} by={n.reportedByName} />],
+                ]}
+              />
+            </Panel>
+            <Decision key={n.status} n={n} />
+            <CorrectiveAction n={n} />
+            <History
+              entityId={n.id}
+              shown={[n.lotNumber, n.severity, n.description, n.dispositionReason, n.closingNote]}
+            />
           </div>
         </>
       )}
@@ -72,28 +71,36 @@ function Decision({ n }: { n: Nonconformity }) {
     <Panel title="Decision">
       <div className="grid gap-5">
         {n.disposition && (
-          <Facts
-            items={[
-              ['Decision', <strong>{dispositions[n.disposition]}</strong>],
-              ['Decided', n.decidedAt && `${formatTime(n.decidedAt)} by ${n.decidedByName}`],
-              ['Reason', n.dispositionReason],
-              ['Approved', n.approvedAt && `${formatTime(n.approvedAt)} by ${n.approvedByName}`],
-            ]}
-          />
+          <>
+            <div>
+              <p className="text-[1.75rem] leading-tight font-semibold tracking-tight">{dispositions[n.disposition]}</p>
+              <p className="mt-2 max-w-prose text-base break-words whitespace-pre-line">{n.dispositionReason}</p>
+            </div>
+            <div className="text-muted">
+              {n.decidedAt && <Done what="Decided" at={n.decidedAt} by={n.decidedByName} />}
+              {n.approvedAt && <Done what="Approved" at={n.approvedAt} by={n.approvedByName} />}
+            </div>
+          </>
         )}
         {n.closedAt && (
-          <Facts
-            items={[
-              [n.status === 'CANCELLED' ? 'Cancelled' : 'Closed', `${formatTime(n.closedAt)} by ${n.closedByName}`],
-              ['Note', n.closingNote],
-            ]}
-          />
+          <div className={n.disposition ? 'border-t border-line pt-4' : ''}>
+            <p className="max-w-prose text-base break-words whitespace-pre-line">{n.closingNote}</p>
+            <div className="mt-2 text-muted">
+              <Done what={n.status === 'CANCELLED' ? 'Cancelled' : 'Closed'} at={n.closedAt} by={n.closedByName} />
+            </div>
+          </div>
         )}
         <NextStep n={n} />
       </div>
     </Panel>
   )
 }
+
+const Done = ({ what, at, by }: { what: string; at: string; by: string | null }) => (
+  <p>
+    {what} by <span className="font-medium text-ink">{by}</span>, {formatTime(at)}
+  </p>
+)
 
 /** The one thing that can be done now, or who has to do it. */
 function NextStep({ n }: { n: Nonconformity }) {
@@ -176,7 +183,9 @@ function NextStep({ n }: { n: Nonconformity }) {
             onCancel={() => setOther(true)}
             cancel="Do not approve"
           >
-            <p>With your approval the defective parts may be used as they are.</p>
+            <p className="border-t border-line pt-4 text-base">
+              With your approval the defective parts may be used as they are.
+            </p>
           </Form>
         )}
         {own && (

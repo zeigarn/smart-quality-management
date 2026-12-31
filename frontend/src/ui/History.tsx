@@ -27,11 +27,15 @@ const word = (value: unknown) => words[String(value)] ?? String(value)
 /**
  * What people wrote or decided. Identifiers are left out, because they tell a reader nothing. Of a changed record only
  * the differences are shown.
+ *
+ * @param shown texts that the page already shows, so the history does not repeat them
  */
-export function details(values: Record<string, unknown>) {
+export function details(values: Record<string, unknown>, shown: (string | null)[] = []) {
   const { before, after, ...rest } = values
   const lines = Object.entries(rest)
-    .filter(([name, value]) => !name.endsWith('Id') && typeof value !== 'object')
+    .filter(
+      ([name, value]) => !name.endsWith('Id') && typeof value !== 'object' && !shown.some((text) => text === value),
+    )
     .map(([name, value]) => `${label(name)}: ${word(value)}`)
   if (isRecord(before) && isRecord(after)) {
     for (const [name, value] of Object.entries(after)) {
@@ -42,7 +46,7 @@ export function details(values: Record<string, unknown>) {
 }
 
 /** The audit log of one record, for those who may read it. */
-export function History({ entityId }: { entityId: string }) {
+export function History({ entityId, shown }: { entityId: string; shown?: (string | null)[] }) {
   const can = useCan()
   const events = useQuery({
     queryKey: ['audit', entityId],
@@ -66,7 +70,7 @@ export function History({ entityId }: { entityId: string }) {
                   {event.actorName}
                 </p>
                 <p className="text-sm break-words whitespace-pre-line text-muted">
-                  {[formatTime(event.occurredAt), details(event.details)].filter(Boolean).join('\n')}
+                  {[formatTime(event.occurredAt), details(event.details, shown)].filter(Boolean).join('\n')}
                 </p>
               </li>
             ))}

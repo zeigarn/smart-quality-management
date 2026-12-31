@@ -100,7 +100,7 @@ function Shell() {
         id="main"
         ref={main}
         tabIndex={-1}
-        className="min-w-0 px-4 pt-7 pb-10 outline-none sm:px-8 lg:pt-11 lg:pr-10 lg:pl-6"
+        className="min-w-0 px-4 pt-7 pb-10 outline-none sm:px-8 lg:px-10 lg:pt-11"
       >
         <div className="mx-auto max-w-5xl">
           <Routes>
@@ -138,7 +138,7 @@ function Sidebar() {
   const sections = useSections()
   const isHere = useIsHere()
   return (
-    <header className="sticky top-0 hidden h-dvh flex-col px-4 py-6 lg:flex">
+    <header className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-paper px-4 py-6 lg:flex">
       <p className="mb-7 flex items-center gap-3 px-2.5 leading-tight font-semibold">
         <img src="/favicon.svg" alt="" className="size-9" />
         <span>
@@ -155,7 +155,7 @@ function Sidebar() {
                 to={path}
                 aria-current={isHere(path) ? 'page' : undefined}
                 className={`flex min-h-10 items-center gap-3 rounded-xl px-3 font-medium transition-colors ${
-                  isHere(path) ? 'bg-paper text-accent shadow-surface' : 'text-ink hover:bg-paper/60'
+                  isHere(path) ? 'bg-wash text-accent-strong' : 'text-ink hover:bg-ground'
                 }`}
               >
                 <Icon name={icon} className={`size-5 ${isHere(path) ? '' : 'text-muted'}`} />

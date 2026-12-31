@@ -181,7 +181,7 @@ Measured once on a laptop, not in production: with 4,000 lots, 200,000 measureme
 
 React with TanStack Query for data from the server, React Router, and Tailwind CSS. There is no component library and no form library. [`src/ui`](../frontend/src/ui) has the few parts that every page uses.
 
-The look is made for a workshop: one accent colour, the blue that toolmakers use to mark a surface, and status tags cut like the ones that hang on parts. Below each value a small gauge shows where it lies between the limits. All colours are in [`styles.css`](../frontend/src/styles.css), each with a light and a dark value. On a phone, the three most used sections are in a bar at the bottom, and tables become lists.
+The look is made for a workshop: one accent colour, the blue that toolmakers use to mark a surface, and red, yellow and green only where a lot or decision has that meaning. The gauge below each value is the main thing on the page: it shows the limits, where the value lies, and in red how far it is outside. Only what people act on lies on a white surface; plain facts stand on the page itself. All colours are in [`styles.css`](../frontend/src/styles.css), each with a light and a dark value. On a phone, the three most used sections are in a bar at the bottom, and tables become lists.
 
 Three rules protect what a person has typed:
 

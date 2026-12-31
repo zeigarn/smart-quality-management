@@ -71,7 +71,7 @@ const PAGES: [string, Account, (page: Page) => Promise<void>][] = [
         .filter({ visible: true })
         .last()
         .click()
-      await expect(page.getByText('Does not conform').first()).toBeVisible()
+      await expect(page.getByText(/ mm over the limit/).first()).toBeVisible()
     },
   ],
   ['nonconformities', 'engineer', go('/nonconformities')],

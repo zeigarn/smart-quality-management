@@ -20,7 +20,7 @@ test('from a failed measurement to the approved release of the lot', async ({ br
   await operator.getByLabel('Bore diameter, sample 4').fill('89.02')
   await operator.getByLabel('Flatness, sample 1').fill('0.04')
   await operator.getByLabel('Flatness, sample 2').fill('0.07')
-  await expect(operator.getByText('Outside the limits', { exact: true })).toHaveCount(1)
+  await expect(operator.getByText('0.02 mm over the limit')).toHaveCount(1)
   await operator.getByRole('button', { name: 'Save' }).click()
   await expect(operator.getByText('6 of 8 values, 1 outside the limits')).toBeVisible()
   await expect(operator.getByText('not saved yet')).toHaveCount(0)

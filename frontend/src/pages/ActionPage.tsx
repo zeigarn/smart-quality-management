@@ -8,7 +8,7 @@ import { useCan, useMe } from '../session'
 import { Button, Form, Input, Opened, Select, TextArea } from '../ui/form'
 import { History } from '../ui/History'
 import { Icon } from '../ui/icons'
-import { BackLink, DataTable, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { BackLink, DataTable, Empty, Facts, Loaded, PageTitle, Panel, Signed, TextLink } from '../ui/layout'
 import { Sheet } from '../ui/sheet'
 import { ActionTag, NonconformityTag } from '../ui/tag'
 import { usePeople, useRefresh } from './queries'
@@ -43,8 +43,8 @@ export function ActionPage() {
                 <Facts
                   items={[
                     ['Owner', a.ownerName],
-                    ['Opened', `${formatTime(a.openedAt)} by ${a.openedByName}`],
-                    ['Verified', a.verifiedAt && `${formatTime(a.verifiedAt)} by ${a.verifiedByName}`],
+                    ['Opened', <Signed at={a.openedAt} by={a.openedByName} />],
+                    ['Verified', a.verifiedAt && <Signed at={a.verifiedAt} by={a.verifiedByName} />],
                   ]}
                 />
               </Panel>

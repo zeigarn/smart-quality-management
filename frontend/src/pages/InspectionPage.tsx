@@ -2,13 +2,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useParams } from 'react-router'
 import { api, ApiError, data, type Schemas } from '../api/client'
-import { formatLimits, formatTime, parseNumber } from '../format'
+import { formatExcess, formatLimits, parseNumber } from '../format'
 import { ncNumber } from '../labels'
 import { useCan, useMe } from '../session'
 import { Button, ErrorMessage, Form, TextArea, useSubmit } from '../ui/form'
 import { Gauge, isWithin } from '../ui/gauge'
 import { History } from '../ui/History'
-import { BackLink, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
+import { BackLink, Facts, Loaded, PageTitle, Panel, Signed, TextLink } from '../ui/layout'
 import { useNotify } from '../ui/notice'
 import { readReport, ReportFields } from '../ui/ReportFields'
 import { Sheet } from '../ui/sheet'
@@ -58,13 +58,13 @@ function Finished({ inspection }: { inspection: Inspection }) {
   return (
     <div className="grid gap-8">
       <NotSaved inspection={inspection} />
-      <Panel>
+      <Panel plain>
         <Facts
           items={[
             ['Product', `${summary.productCode} ${summary.productName}`],
             ['Plan', `Revision ${plan.revision}`],
-            ['Started', `${formatTime(summary.startedAt)} by ${summary.startedByName}`],
-            ['Finished', summary.finishedAt && `${formatTime(summary.finishedAt)} by ${summary.finishedByName}`],
+            ['Started', <Signed at={summary.startedAt} by={summary.startedByName} />],
+            ['Finished', summary.finishedAt && <Signed at={summary.finishedAt} by={summary.finishedByName} />],
             ['Reason for the cancellation', summary.cancelReason],
             [
               'Nonconformity',
@@ -86,12 +86,16 @@ function Finished({ inspection }: { inspection: Inspection }) {
                 <li key={sampleNo}>
                   <p className="mb-1 flex items-baseline justify-between gap-2 tabular-nums">
                     <span className="text-muted">{sampleNo}</span>
-                    <span className={`text-lg font-semibold ${m && !m.conforming ? 'text-stop' : ''}`}>
+                    <span className={`text-xl font-semibold ${m && !m.conforming ? 'text-stop' : ''}`}>
                       {m ? (m.numericValue ?? (m.attributeOk ? 'OK' : 'Not OK')) : 'No value'}
                     </span>
                   </p>
                   {c.kind === 'NUMERIC' && <Gauge value={m?.numericValue ?? null} limits={c} />}
-                  {m && !m.conforming && <p className="text-sm font-medium text-stop">Does not conform</p>}
+                  {m && !m.conforming && (
+                    <p className="mt-1 text-sm font-medium text-stop">
+                      {(m.numericValue !== null && formatExcess(m.numericValue, c)) || 'Does not conform'}
+                    </p>
+                  )}
                 </li>
               )
             })}
@@ -358,56 +362,59 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         </Sheet>
       )}
 
-      <div className="sticky bottom-[calc(var(--dock)+0.75rem)] z-10 mt-8 overflow-hidden rounded-2xl bg-raised/90 shadow-bar backdrop-blur-xl">
-        <div aria-hidden="true" className="h-1 bg-line">
-          <div
-            className={`h-full transition-[width] duration-500 ${failing > 0 ? 'bg-stop' : 'bg-go'}`}
-            style={{ width: `${((all.length - missing) / all.length) * 100}%` }}
-          />
-        </div>
-        <div className="grid gap-3 px-4 py-3.5 sm:px-5">
-          {!outdated && <ErrorMessage error={error} />}
-          {(outdated || isStale(error)) && (
-            <div role="alert" className="grid justify-items-start gap-3 rounded-xl bg-hold-wash p-4 text-hold">
-              <p className="font-medium">
-                Someone else saved values for this inspection. Load them first. Where you have both changed the same
-                value, you choose which one counts.
+      {/* What scrolls below the bar fades out, so no row is cut in half. */}
+      <div className="pointer-events-none sticky bottom-(--dock) z-10 -mx-2 bg-linear-to-t from-ground from-65% px-2 pt-14 pb-4">
+        <div className="pointer-events-auto overflow-hidden rounded-2xl bg-raised shadow-bar">
+          <div aria-hidden="true" className="h-1 bg-line">
+            <div
+              className={`h-full transition-[width] duration-500 ${failing > 0 ? 'bg-stop' : 'bg-go'}`}
+              style={{ width: `${((all.length - missing) / all.length) * 100}%` }}
+            />
+          </div>
+          <div className="grid gap-3 px-4 py-3.5 sm:px-5">
+            {!outdated && <ErrorMessage error={error} />}
+            {(outdated || isStale(error)) && (
+              <div role="alert" className="grid justify-items-start gap-3 rounded-xl bg-hold-wash p-4 text-hold">
+                <p className="font-medium">
+                  Someone else saved values for this inspection. Load them first. Where you have both changed the same
+                  value, you choose which one counts.
+                </p>
+                <Button look="secondary" disabled={pending} onClick={() => void run(load)}>
+                  Load the values of the others
+                </Button>
+              </div>
+            )}
+            {undecided > 0 && (
+              <p role="alert" className="rounded-xl bg-hold-wash p-4 font-medium text-hold">
+                You and someone else have changed {undecided === 1 ? 'the same value' : `the same ${undecided} values`}.
+                Choose which one counts in the marked {undecided === 1 ? 'field' : 'fields'}.
               </p>
-              <Button look="secondary" disabled={pending} onClick={() => void run(load)}>
-                Load the values of the others
-              </Button>
-            </div>
-          )}
-          {undecided > 0 && (
-            <p role="alert" className="rounded-xl bg-hold-wash p-4 font-medium text-hold">
-              You and someone else have changed {undecided === 1 ? 'the same value' : `the same ${undecided} values`}.
-              Choose which one counts in the marked {undecided === 1 ? 'field' : 'fields'}.
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <p role="status" className="tabular-nums">
-              <span className="font-semibold">
-                {all.length - missing} of {all.length}
-              </span>{' '}
-              values
-              {failing > 0 && ', '}
-              {failing > 0 && <span className="font-semibold text-stop">{failing} outside the limits</span>}
-              {saved ? '' : ', not saved yet'}
-            </p>
-            <div className="flex gap-2.5">
-              <Button
-                look="secondary"
-                disabled={pending || saved || undecided > 0}
-                onClick={() => void run(save).then((worked) => worked && notify('Values saved'))}
-              >
-                Save
-              </Button>
-              <Button
-                disabled={pending || missing > 0 || undecided > 0}
-                onClick={() => (failing > 0 ? setStep('describing') : void run(() => complete(null)))}
-              >
-                Complete
-              </Button>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <p role="status" className="tabular-nums">
+                <span className="font-semibold">
+                  {all.length - missing} of {all.length}
+                </span>{' '}
+                values
+                {failing > 0 && ', '}
+                {failing > 0 && <span className="font-semibold text-stop">{failing} outside the limits</span>}
+                {saved ? '' : ', not saved yet'}
+              </p>
+              <div className="flex gap-2.5">
+                <Button
+                  look="secondary"
+                  disabled={pending || saved || undecided > 0}
+                  onClick={() => void run(save).then((worked) => worked && notify('Values saved'))}
+                >
+                  Save
+                </Button>
+                <Button
+                  disabled={pending || missing > 0 || undecided > 0}
+                  onClick={() => (failing > 0 ? setStep('describing') : void run(() => complete(null)))}
+                >
+                  Complete
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -502,7 +509,13 @@ function Sample({
     )
   }
   const wrong = judgement === 'fails' || judgement === 'unreadable'
-  const verdict = { empty: '', unreadable: objection(text), conforms: 'OK', fails: 'Outside the limits' }[judgement]
+  const number = parseNumber(text)
+  const verdict = {
+    empty: '',
+    unreadable: objection(text),
+    conforms: 'OK',
+    fails: number !== null && formatExcess(number, c),
+  }[judgement]
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1.5 block text-sm text-muted">
@@ -522,10 +535,10 @@ function Sample({
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={wrong || undefined}
           aria-describedby={`${id}-verdict`}
-          className={`w-full rounded-t-xl bg-transparent px-3 pt-2 pb-0.5 text-[1.375rem] leading-8 font-semibold tabular-nums outline-none ${wrong ? 'text-stop' : ''}`}
+          className={`w-full rounded-t-xl bg-transparent scroll-mb-40 px-3 pt-2.5 pb-1 text-2xl leading-9 font-semibold tracking-tight tabular-nums outline-none sm:px-3.5 sm:text-[1.75rem] ${wrong ? 'text-stop' : ''}`}
         />
-        <div className="px-3 pb-2">
-          <Gauge value={judgement === 'empty' ? null : parseNumber(text)} limits={c} />
+        <div className="px-3 pb-2.5 sm:px-3.5">
+          <Gauge value={number} limits={c} />
         </div>
       </div>
       <p

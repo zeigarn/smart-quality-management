@@ -40,3 +40,15 @@ export function formatLimits(c: { lowerLimit: number | null; upperLimit: number 
   if (c.upperLimit !== null) return `at most ${c.upperLimit} ${c.unit}`
   return 'Yes or no'
 }
+
+/** By how much a value misses its limits, or null if it does not. */
+export function formatExcess(
+  value: number,
+  c: { lowerLimit: number | null; upperLimit: number | null; unit: string | null },
+) {
+  // Values and limits have at most 4 decimals. More of them come only from the way computers subtract.
+  const by = (difference: number) => `${Number(difference.toFixed(4))} ${c.unit}`
+  if (c.upperLimit !== null && value > c.upperLimit) return `${by(value - c.upperLimit)} over the limit`
+  if (c.lowerLimit !== null && value < c.lowerLimit) return `${by(c.lowerLimit - value)} below the limit`
+  return null
+}
