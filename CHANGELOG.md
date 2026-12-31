@@ -16,6 +16,7 @@ First release.
 - Controlled release and rejection of lots
 - Audit log that cannot be changed, and a history on each record
 - First page with open work, search and filters on every list, and two reports
+- Pages for desktop, tablet and phone, in light and dark colours
 - Sample data of a made-up company
 - Docker Compose files for normal use and for the sample data
 

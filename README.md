@@ -109,7 +109,7 @@ CI runs all of them for every change:
 |---|---|
 | Unit tests | The rules without a database, and the logic of the pages |
 | Integration tests | HTTP requests to the running application on a real PostgreSQL, including every endpoint with every role and requests at the same time |
-| Browser tests | The main workflows with several people, and every page on desktop and phone, light and dark, with an accessibility check |
+| Browser tests | The main workflows with several people, and every page on desktop, tablet and phone, in light and dark colours, with an accessibility check |
 | Installation | Starts the Docker images as described above, makes a backup and restores it |
 | Libraries | Known vulnerabilities of all Java and npm packages |
 
