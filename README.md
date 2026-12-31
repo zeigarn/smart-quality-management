@@ -37,9 +37,9 @@ The first start takes a few minutes. Then open <http://localhost:8080> and sign 
 | Account | Role | Look at |
 |---|---|---|
 | `operator@example.com` | Operator | Lot 26-1228, a half-finished inspection |
-| `engineer@example.com` | Quality engineer | NC-00006, which needs a decision |
-| `manager@example.com` | Quality manager | NC-00004, which this person decided and so cannot approve |
-| `manager2@example.com` | Quality manager | NC-00004 again, and here it can be approved |
+| `engineer@example.com` | Quality engineer | NC-00013, which needs a decision |
+| `manager@example.com` | Quality manager | NC-00011, which this person decided and so cannot approve |
+| `manager2@example.com` | Quality manager | NC-00011 again, and here it can be approved |
 | `admin@example.com` | Administrator | Accounts and audit log |
 
 The company, people and parts are made up. To delete everything again:

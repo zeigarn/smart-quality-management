@@ -238,6 +238,128 @@ const finding = (type, severity, quantityAffected, description) => ({
   description,
 });
 
+// The months before, so that the lists and reports have something to show. The numbers grow with the days.
+const earlier = (offset) =>
+  `26-${String(Math.round(1187 + (offset + 24) * 2.2)).padStart(4, "0")}`;
+/** What happened to the lot of each day. */
+const past = [];
+for (const [item, quantity, ...days] of [
+  [shaft, 240, -172, -150, -139, -117, -97, -88, -73, -57, -43, -32],
+  [flange, 60, -160, -108, -80, -51],
+  [bushing, 800, -145, -103, -64, -37],
+]) {
+  for (const producedOn of days) {
+    past.push([
+      producedOn,
+      async () => {
+        const lot = await newLot(
+          earlier(producedOn),
+          item,
+          quantity,
+          producedOn,
+        );
+        await inspect(lot);
+        await release(lot);
+      },
+    ]);
+  }
+}
+for (const [item, quantity, producedOn, wrong, report, reason, done] of [
+  [
+    shaft,
+    240,
+    -167,
+    [[0, 3, 20.029]],
+    finding("DIM", "MAJOR", 24, "Outer diameter too large on one of five."),
+    "There is enough material left to grind to size.",
+    "24 parts ground to size and measured.",
+  ],
+  [
+    flange,
+    60,
+    -155,
+    [[2, 1]],
+    finding("INC", "MAJOR", 8, "Two of eight bolt holes are not drilled."),
+    "The holes can still be drilled.",
+    "Holes drilled on 8 parts and checked with the template.",
+  ],
+  [
+    shaft,
+    240,
+    -128,
+    [[3, 2]],
+    finding("SUR", "MINOR", 15, "Scratches on one of three samples."),
+    "The scratches are shallow and can be polished.",
+    "15 parts polished.",
+  ],
+  [
+    bushing,
+    800,
+    -112,
+    [[0, 4, 9.996]],
+    finding("DIM", "MAJOR", 90, "Inner diameter too small on one of five."),
+    "The bore can be honed to size.",
+    "90 parts honed and measured.",
+  ],
+  [
+    flange,
+    60,
+    -94,
+    [[1, 1, 0.071]],
+    finding("DIM", "MAJOR", 10, "Flatness 0.071 mm. At most 0.05 mm."),
+    "The face can be turned again.",
+    "10 parts turned and measured.",
+  ],
+  [
+    shaft,
+    240,
+    -68,
+    [[2, 1, 1.1]],
+    finding("SUR", "MINOR", 30, "Roughness Ra 1.1 µm on one of three."),
+    "One more pass on the grinding machine is enough.",
+    "30 parts ground again.",
+  ],
+]) {
+  past.push([
+    producedOn,
+    async () => {
+      const lot = await newLot(earlier(producedOn), item, quantity, producedOn);
+      let found = await inspect(lot, wrong, report);
+      found = await step(engineer, found, "disposition", {
+        disposition: "REWORK",
+        reason,
+      });
+      await step(engineer, found, "close", { note: done });
+      await inspect(lot);
+      await release(lot, "Rework checked.");
+    },
+  ]);
+}
+past.push([-46, scrapSoftLot]);
+past.sort(([a], [b]) => a - b);
+for (const [, happen] of past) await happen();
+
+async function scrapSoftLot() {
+  const soft = await newLot(earlier(-46), bushing, 800, -46);
+  let tooSoft = await inspect(
+    soft,
+    [
+      [1, 1, 51.2],
+      [1, 2, 50.8],
+    ],
+    finding("MAT", "CRITICAL", 800, "Both samples are far too soft."),
+  );
+  tooSoft = await step(engineer, tooSoft, "disposition", {
+    disposition: "SCRAP",
+    reason: "The parts were never hardened, and the material is not known.",
+  });
+  await step(engineer, tooSoft, "close", { note: "All 800 parts scrapped." });
+  await engineer.post(`/api/lots/${soft.id}/reject`, {
+    note: "Not hardened.",
+    version: (await engineer.get(`/api/lots/${soft.id}`)).version,
+  });
+}
+
 // Good lots.
 for (const [number, item, quantity, producedOn] of [
   ["26-1187", shaft, 240, -24],
@@ -326,6 +448,11 @@ action = await change(engineer, "POST", "tasks", {
   assigneeId: operator.me.id,
   dueOn: day(14),
 });
+action = await change(engineer, "POST", "tasks", {
+  description: "Ask the supplier how long the new wheel stays sharp",
+  assigneeId: manager.me.id,
+  dueOn: day(7),
+});
 await operator.post(`/api/tasks/${action.tasks[0].id}/complete`, {
   note: "Instruction updated and explained to both shifts.",
 });
@@ -406,6 +533,8 @@ await inspect(
 );
 
 // Just produced, and one inspection that is half done.
+await newLot("26-1225", bushing, 800, -2);
+await newLot("26-1226", shaft, 240, -1);
 await newLot("26-1227", flange, 60, -1);
 await newLot("26-1229", bushing, 800, 0);
 const running = await newLot("26-1228", shaft, 240, 0);
