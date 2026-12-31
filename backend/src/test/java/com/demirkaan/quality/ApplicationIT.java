@@ -2,6 +2,7 @@ package com.demirkaan.quality;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.demirkaan.quality.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -37,7 +38,7 @@ class ApplicationIT {
 
     @Test
     void otherActuatorEndpointsAreNotExposed() {
-        client().get().uri("/actuator/env").exchange().expectStatus().isNotFound();
+        client().get().uri("/actuator/env").exchange().expectStatus().isUnauthorized();
     }
 
     @Test

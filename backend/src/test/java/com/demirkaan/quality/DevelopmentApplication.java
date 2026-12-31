@@ -1,5 +1,6 @@
 package com.demirkaan.quality;
 
+import com.demirkaan.quality.support.TestDatabase;
 import org.springframework.boot.SpringApplication;
 
 /** Starts the application for development together with a database: {@code ./mvnw spring-boot:test-run}. */

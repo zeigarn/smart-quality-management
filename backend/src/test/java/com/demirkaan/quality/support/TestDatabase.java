@@ -1,4 +1,4 @@
-package com.demirkaan.quality;
+package com.demirkaan.quality.support;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,7 +18,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * PostgreSQL 18 database.
  */
 @TestConfiguration(proxyBeanMethods = false)
-class TestDatabase {
+public class TestDatabase {
 
     @Bean
     @ServiceConnection

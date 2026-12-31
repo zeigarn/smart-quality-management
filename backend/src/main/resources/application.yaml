@@ -7,13 +7,36 @@ spring:
       maximum-pool-size: 10
       # If the database is gone, a request fails after 5 seconds. The default is 30.
       connection-timeout: 5000
+  jpa:
+    # Database work belongs in the services, not in the writing of the answer.
+    open-in-view: false
+    hibernate:
+      # Flyway creates the tables. This only checks that the classes match them.
+      ddl-auto: validate
   mvc:
     problemdetails:
       enabled: true
+  session:
+    timeout: 2h
+    jdbc:
+      initialize-schema: never
 
 server:
   # Lets running requests finish before the application stops.
   shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        name: SESSION
+        http-only: true
+        same-site: lax
+
+quality:
+  time-zone: Europe/Rome
+  # Used once, when there are no accounts yet. Without a password, one is generated and written to the log.
+  first-admin:
+    email: admin@example.com
+    password: ""
 
 management:
   endpoints:
