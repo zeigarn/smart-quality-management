@@ -255,3 +255,14 @@ test('parts with two defects leave the lot only once', async ({ browser }) => {
   await manager.getByRole('button', { name: 'Close nonconformity' }).click()
   await expect(manager.getByText('Parts removed from the lot')).toBeVisible()
 })
+
+test('a link to a corrective action needs a choice', async ({ browser }) => {
+  const engineer = await person(browser, 'engineer')
+  await engineer.goto('/nonconformities?q=26-1224')
+  await engineer.getByRole('link', { name: /^NC-/ }).filter({ visible: true }).first().click()
+  await engineer.getByRole('button', { name: 'Link to an existing one' }).click()
+  const form = engineer.getByRole('dialog')
+  await form.getByRole('button', { name: 'Link', exact: true }).click()
+  // Without a choice, the server would take this for the wish to remove the link.
+  await expect(form.getByText('Choose one from the list.')).toBeVisible()
+})

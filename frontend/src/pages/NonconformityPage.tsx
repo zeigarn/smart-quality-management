@@ -351,7 +351,15 @@ function CorrectiveAction({ n }: { n: Nonconformity }) {
               items.length === 0 ? (
                 <Empty>There is no open corrective action.</Empty>
               ) : (
-                <Form submit="Link" done="Linked" onSubmit={(values) => link(values.choice('correctiveActionId'))}>
+                <Form
+                  submit="Link"
+                  done="Linked"
+                  onSubmit={async (values) => {
+                    const chosen = values.choice('correctiveActionId')
+                    // The server takes no action for the wish to remove the link, so an open choice is not sent.
+                    if (chosen) await link(chosen)
+                  }}
+                >
                   <Select label="Open corrective action" name="correctiveActionId">
                     {items.map((a) => (
                       <option key={a.id} value={a.id}>
