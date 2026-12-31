@@ -8,5 +8,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // In development the browser sees one address, as in production. So the session cookie works without CORS.
   server: { proxy: { '/api': backend, '/actuator': backend } },
-  test: { environment: 'jsdom', setupFiles: './tests/setup.ts' },
+  test: { environment: 'jsdom', setupFiles: './tests/setup.ts', include: ['tests/**/*.test.{ts,tsx}'] },
 })

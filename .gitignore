@@ -5,6 +5,7 @@ target/
 node_modules/
 dist/
 *.tsbuildinfo
+test-results/
 
 # Editors
 .idea/
@@ -13,5 +14,4 @@ dist/
 
 # Secrets and local settings
 .env
-.claude/
 .DS_Store
