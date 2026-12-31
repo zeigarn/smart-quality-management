@@ -120,17 +120,20 @@ export function Ruler({ values, limits }: { values: (number | null)[]; limits: L
           </svg>
         </div>
       ))}
-      {labelsOf(ruler, limits, needles).map((label) => (
-        <span
-          key={label.samples.join()}
-          className={`absolute bottom-25 w-24 -translate-x-1/2 text-center text-xl leading-6 font-semibold ${
-            label.within ? 'text-ink' : 'z-1 text-stop'
-          }`}
-          style={{ left: `${label.at}%` }}
-        >
-          {label.samples.join(', ')}
-        </span>
-      ))}
+      {/* Always in the order of the samples: an element that is moved in the page jumps instead of sliding. */}
+      {labelsOf(ruler, limits, needles)
+        .toSorted((a, b) => Number(a.samples[0]) - Number(b.samples[0]))
+        .map((label) => (
+          <span
+            key={label.samples.join()}
+            className={`absolute bottom-25 w-24 -translate-x-1/2 text-center text-xl leading-6 font-semibold transition-[left] duration-500 ease-settle ${
+              label.within ? 'text-ink' : 'z-1 text-stop'
+            }`}
+            style={{ left: `${label.at}%` }}
+          >
+            {label.samples.join(', ')}
+          </span>
+        ))}
     </div>
   )
 }

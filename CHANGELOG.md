@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The number of a sample slides along the ruler together with its needle. Before, it jumped to its new place.
+
 ## [1.2.0] - 2026-12-31
 
 The pages in Turkish, the look of a measuring instrument, and corrections after an outside review. The database is updated at the first start.
