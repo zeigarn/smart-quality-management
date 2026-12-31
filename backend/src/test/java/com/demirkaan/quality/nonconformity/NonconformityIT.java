@@ -256,6 +256,109 @@ class NonconformityIT {
         assertThat(again(decided).text("status")).isEqualTo(answers.get(0) == 200 ? "IN_PROGRESS" : "OPEN");
     }
 
+    private long removed(String lot) {
+        return jdbc.sql("select coalesce(sum(quantity_removed), 0) from nonconformity where lot_id = ?::uuid")
+                .param(lot)
+                .query(Long.class)
+                .single();
+    }
+
+    /** 60 of 100 parts are scratched, and the same 60 are too long. They leave the lot once, so 40 are left. */
+    @Test
+    void aPartWithTwoDefectsLeavesTheLotOnlyOnce() {
+        String lot = scenario.lot().id();
+        scenario.accepted(lot);
+        Answer first = scenario.reported(lot, 60);
+        Answer second = scenario.reported(lot, 60);
+        scenario.settled(first, "SCRAP");
+        Answer decided = scenario.decide(scenario.engineer(), second, "RETURN").expect(200);
+
+        scenario.close(scenario.engineer(), decided).expect(409, "parts-already-removed");
+        // 41 more parts would leave a lot that has 40.
+        scenario.close(scenario.engineer(), decided, 19).expect(400, "invalid");
+        scenario.close(scenario.engineer(), decided, 61).expect(400, "invalid");
+        scenario.close(scenario.engineer(), decided, 60).expect(200);
+
+        assertThat(removed(lot)).isEqualTo(60);
+        scenario.release(scenario.engineer(), lot).expect(204);
+    }
+
+    @Test
+    void aLotIsEmptyWhenTwoDecisionsTogetherRemoveAllItsParts() {
+        String lot = scenario.lot().id();
+        scenario.accepted(lot);
+        Answer first = scenario.reported(lot, 60);
+        Answer second = scenario.reported(lot, 50);
+        scenario.settled(first, "SCRAP");
+        Answer decided = scenario.decide(scenario.engineer(), second, "SCRAP").expect(200);
+        scenario.close(scenario.engineer(), decided, 10).expect(200);
+
+        assertThat(removed(lot)).isEqualTo(100);
+        scenario.release(scenario.engineer(), lot).expect(409, "not-ready");
+        scenario.reject(scenario.engineer(), lot).expect(204);
+    }
+
+    /** Neither knows of the other one. Without a lock on the lot, both would remove 60 of 100 parts. */
+    @RepeatedTest(5)
+    void scrappingAndReturningAtTheSameMomentDoNotRemoveMorePartsThanTheLotHas() {
+        String lot = scenario.lot().id();
+        Answer scrap = scenario.decide(scenario.engineer(), scenario.reported(lot, 60), "SCRAP")
+                .expect(200);
+        Answer back = scenario.decide(scenario.engineer(), scenario.reported(lot, 60), "RETURN")
+                .expect(200);
+        List<Integer> answers = Concurrently.run(
+                () -> scenario.close(scenario.engineer(), scrap).status(),
+                () -> scenario.close(scenario.manager(), back).status());
+        assertThat(answers).containsExactlyInAnyOrder(200, 409);
+        assertThat(removed(lot)).isEqualTo(60);
+    }
+
+    @RepeatedTest(5)
+    void onlyOneOfTwoDecisionsAtTheSameMomentCounts() {
+        Answer found = scenario.reported(scenario.lot().id(), 60);
+        List<Integer> answers = Concurrently.run(
+                () -> scenario.decide(scenario.engineer(), found, "SCRAP").status(),
+                () -> scenario.decide(scenario.manager(), found, "RETURN").status());
+        assertThat(answers).containsExactlyInAnyOrder(200, 409);
+        assertThat(again(found).text("disposition")).isEqualTo(answers.get(0) == 200 ? "SCRAP" : "RETURN");
+    }
+
+    @Test
+    void theDatabaseRefusesToRemoveMorePartsThanTheLotHas() {
+        String lot = scenario.lot().id();
+        scenario.settled(scenario.reported(lot, 60), "SCRAP");
+        Answer second = scenario.decide(scenario.engineer(), scenario.reported(lot, 60), "SCRAP")
+                .expect(200);
+        assertThatThrownBy(() -> jdbc.sql("""
+                        update nonconformity set status = 'CLOSED', quantity_removed = 41, closing_note = 'x',
+                          closed_at = now(), closed_by = reported_by where id = ?::uuid
+                        """).param(second.id()).update())
+                .hasMessageContaining("more parts than the lot has");
+    }
+
+    /** Finding the cause can take weeks. The parts of this lot are already dealt with, so it does not wait for that. */
+    @Test
+    void anOpenCorrectiveActionDoesNotStopTheRelease() {
+        String lot = scenario.lot().id();
+        scenario.accepted(lot);
+        Answer found = scenario.reported(lot);
+        String owner = jdbc.sql("select id::text from app_user where email = ?")
+                .param(scenario.engineer().email())
+                .query(String.class)
+                .single();
+        Answer linked = scenario.engineer()
+                .post(
+                        "/api/nonconformities/" + found.id() + "/corrective-action",
+                        Map.of("title", "Find the cause", "ownerId", owner, "version", found.version()))
+                .expect(201);
+        scenario.settled(linked, "SCRAP");
+        scenario.release(scenario.engineer(), lot).expect(204);
+        assertThat(scenario.engineer()
+                        .get("/api/corrective-actions/" + linked.text("correctiveActionId"))
+                        .text("status"))
+                .isEqualTo("ANALYSIS");
+    }
+
     /** Even a program with direct access to the database cannot do this. */
     @Test
     void theDatabaseRefusesSelfApprovalAndChangesAfterTheEnd() {

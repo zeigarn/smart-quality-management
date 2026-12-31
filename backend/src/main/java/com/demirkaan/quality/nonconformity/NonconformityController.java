@@ -5,6 +5,7 @@ import com.demirkaan.quality.shared.ApiException;
 import com.demirkaan.quality.shared.CurrentUser;
 import com.demirkaan.quality.shared.Page;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -39,6 +40,15 @@ class NonconformityController {
             boolean approved, @Nullable @Size(max = 2000) String note, int version) {}
 
     record WithNote(@NotBlank @Size(max = 2000) String note, int version) {}
+
+    /**
+     * @param alreadyRemoved how many of the affected parts were scrapped or returned before, because of another
+     *     nonconformity. Needed only if there were such parts
+     */
+    record Close(
+            @NotBlank @Size(max = 2000) String note,
+            @Nullable @Min(0) Integer alreadyRemoved,
+            int version) {}
 
     record LinkAction(@Nullable UUID correctiveActionId, int version) {}
 
@@ -103,8 +113,8 @@ class NonconformityController {
 
     @PostMapping("/{id}/close")
     NonconformityView close(
-            @PathVariable UUID id, @Valid @RequestBody WithNote body, @AuthenticationPrincipal CurrentUser user) {
-        service.close(user, id, body.note().strip(), body.version());
+            @PathVariable UUID id, @Valid @RequestBody Close body, @AuthenticationPrincipal CurrentUser user) {
+        service.close(user, id, body.note().strip(), body.alreadyRemoved(), body.version());
         return queries.get(id);
     }
 

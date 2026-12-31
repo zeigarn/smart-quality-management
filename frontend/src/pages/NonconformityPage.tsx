@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { api, data, everything, type Schemas } from '../api/client'
+import { api, ApiError, data, everything, type Schemas } from '../api/client'
 import { formatTime } from '../format'
 import { caNumber, dispositions, ncNumber, type Disposition } from '../labels'
 import { useCan, useMe } from '../session'
 import { ActionFields } from '../ui/ActionFields'
-import { Button, ErrorMessage, Form, options, Select, TextArea, useSubmit } from '../ui/form'
+import { Button, ErrorMessage, Form, Input, options, Select, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
 import { BackLink, Empty, Facts, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
 import { useNotify } from '../ui/notice'
@@ -41,6 +41,7 @@ export function NonconformityPage() {
                     ['Product', `${n.productCode} ${n.productName}`],
                     ['Severity', <SeverityText severity={n.severity} />],
                     ['Parts affected', n.quantityAffected],
+                    ['Parts removed from the lot', n.quantityRemoved],
                     [
                       'Found by',
                       n.inspectionId ? (
@@ -207,17 +208,33 @@ function NextStep({ n }: { n: Nonconformity }) {
 
   if (n.status === 'IN_PROGRESS') {
     if (!can.decide) return <Info>An engineer or a manager closes this when the decision is carried out.</Info>
+    const overlaps = (n.disposition === 'SCRAP' || n.disposition === 'RETURN') && n.removedByOthers > 0
     return (
       <Form
         submit="Close nonconformity"
         done="Nonconformity closed"
         onSubmit={async (values) => {
-          await data(
-            api.POST('/api/nonconformities/{id}/close', { params, body: { note: values.text('note'), version } }),
-          )
+          const alreadyRemoved = overlaps ? values.number('alreadyRemoved') : null
+          const body = { note: values.text('note'), alreadyRemoved, version }
+          try {
+            await data(api.POST('/api/nonconformities/{id}/close', { params, body }))
+          } catch (e) {
+            // Someone has just removed parts for another reason. The form then asks about them.
+            if (e instanceof ApiError && e.code === 'parts-already-removed') await refresh()
+            throw e
+          }
           await refresh()
         }}
       >
+        {overlaps && (
+          <Input
+            label={`How many of these ${n.quantityAffected} parts were already gone?`}
+            name="alreadyRemoved"
+            inputMode="numeric"
+            autoComplete="off"
+            hint={`${n.removedByOthers} parts of this lot were scrapped or returned for another reason. A part with two defects leaves the lot only once.`}
+          />
+        )}
         <TextArea
           label="What was done?"
           name="note"

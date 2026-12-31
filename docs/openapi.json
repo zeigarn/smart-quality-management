@@ -265,6 +265,26 @@
         "required" : [ "againstRejection", "againstRelease" ],
         "type" : "object"
       },
+      "Close" : {
+        "properties" : {
+          "alreadyRemoved" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : [ "integer", "null" ]
+          },
+          "note" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "alreadyRemoved", "note", "version" ],
+        "type" : "object"
+      },
       "Complete" : {
         "properties" : {
           "nonconformity" : {
@@ -785,6 +805,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "quantityRemoved" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "removedByOthers" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "reportedAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -809,7 +837,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "approvedAt", "approvedByName", "closedAt", "closedByName", "closingNote", "correctiveActionId", "correctiveActionNumber", "correctiveActionTitle", "decidedAt", "decidedBy", "decidedByName", "defectTypeCode", "defectTypeName", "description", "disposition", "dispositionReason", "id", "inspectionId", "lotId", "lotNumber", "number", "productCode", "productName", "quantityAffected", "reportedAt", "reportedBy", "reportedByName", "severity", "status", "version" ],
+        "required" : [ "approvedAt", "approvedByName", "closedAt", "closedByName", "closingNote", "correctiveActionId", "correctiveActionNumber", "correctiveActionTitle", "decidedAt", "decidedBy", "decidedByName", "defectTypeCode", "defectTypeName", "description", "disposition", "dispositionReason", "id", "inspectionId", "lotId", "lotNumber", "number", "productCode", "productName", "quantityAffected", "quantityRemoved", "removedByOthers", "reportedAt", "reportedBy", "reportedByName", "severity", "status", "version" ],
         "type" : "object"
       },
       "OpenAction" : {
@@ -2410,7 +2438,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/WithNote"
+                "$ref" : "#/components/schemas/Close"
               }
             }
           },

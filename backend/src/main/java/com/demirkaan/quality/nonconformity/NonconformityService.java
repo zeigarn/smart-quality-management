@@ -2,6 +2,7 @@ package com.demirkaan.quality.nonconformity;
 
 import com.demirkaan.quality.audit.AuditLog;
 import com.demirkaan.quality.correctiveaction.CorrectiveActions;
+import com.demirkaan.quality.lot.Lots;
 import com.demirkaan.quality.shared.Access;
 import com.demirkaan.quality.shared.ApiException;
 import com.demirkaan.quality.shared.CurrentUser;
@@ -22,6 +23,7 @@ class NonconformityService {
 
     private final NonconformityRepository nonconformities;
     private final Nonconformities module;
+    private final Lots lots;
     private final CorrectiveActions actions;
     private final AuditLog audit;
     private final Clock clock;
@@ -29,11 +31,13 @@ class NonconformityService {
     NonconformityService(
             NonconformityRepository nonconformities,
             Nonconformities module,
+            Lots lots,
             CorrectiveActions actions,
             AuditLog audit,
             Clock clock) {
         this.nonconformities = nonconformities;
         this.module = module;
+        this.lots = lots;
         this.actions = actions;
         this.audit = audit;
         this.clock = clock;
@@ -64,10 +68,21 @@ class NonconformityService {
         audit.record(user, "nonconformity.refused", TYPE, id, Map.of("note", note, "refusedReason", reason));
     }
 
+    /** Locks the lot, because two decisions together may not remove more parts than it has. */
     @Access.EngineerOrManager
-    public void close(CurrentUser user, UUID id, String note, int version) {
-        find(id, version).close(note, user.id(), clock.instant());
-        audit.record(user, "nonconformity.closed", TYPE, id, Map.of("note", note));
+    public void close(CurrentUser user, UUID id, String note, @Nullable Integer alreadyRemoved, int version) {
+        UUID lotId = nonconformities.findLotId(id).orElseThrow(() -> ApiException.notFound("The nonconformity"));
+        int quantity = lots.lock(lotId).quantity();
+        long removedBefore = module.findings(lotId).partsRemoved();
+        Nonconformity nonconformity = find(id, version);
+        nonconformity.close(note, quantity, removedBefore, alreadyRemoved, user.id(), clock.instant());
+        Integer removed = nonconformity.quantityRemoved();
+        audit.record(
+                user,
+                "nonconformity.closed",
+                TYPE,
+                id,
+                removed == null ? Map.of("note", note) : Map.of("note", note, "partsRemoved", removed));
     }
 
     /** A manager, or an engineer who reported it. Otherwise one engineer could cancel a finding and release the lot. */

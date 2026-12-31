@@ -2,6 +2,7 @@ package com.demirkaan.quality.nonconformity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.demirkaan.quality.shared.ApiException;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** Tries every action in every status. What is not listed as allowed has to be refused. */
@@ -30,7 +32,7 @@ class NonconformityTest {
         DECIDE_USE_AS_IS(n -> n.decide(Disposition.USE_AS_IS, "why", ENGINEER, NOW)),
         APPROVE(n -> n.approve(MANAGER, NOW)),
         REFUSE(Nonconformity::refuse),
-        CLOSE(n -> n.close("done", ENGINEER, NOW)),
+        CLOSE(n -> n.close("done", 100, 0, null, ENGINEER, NOW)),
         CANCEL(n -> n.cancel("mistake", ENGINEER, NOW)),
         LINK(n -> n.link(UUID.randomUUID()));
 
@@ -123,9 +125,55 @@ class NonconformityTest {
         Nonconformity usedAsIs = in(NonconformityStatus.AWAITING_APPROVAL, inspection);
         assertThat(LotFindings.of(List.of(usedAsIs))).isEqualTo(new LotFindings(true, Set.of(), null, 0));
         usedAsIs.approve(MANAGER, NOW);
-        usedAsIs.close("done", ENGINEER, NOW);
+        usedAsIs.close("done", 100, 0, null, ENGINEER, NOW);
         assertThat(LotFindings.of(List.of(
                         usedAsIs, in(NonconformityStatus.CLOSED, null), in(NonconformityStatus.CANCELLED, null))))
                 .isEqualTo(new LotFindings(false, Set.of(inspection), NOW, 0));
+    }
+
+    private static Nonconformity scrap(int affected) {
+        NonconformityReport report = new NonconformityReport(UUID.randomUUID(), Severity.MAJOR, affected, "Scratch");
+        Nonconformity scrap = new Nonconformity(UUID.randomUUID(), null, report, ENGINEER, NOW);
+        scrap.decide(Disposition.SCRAP, "why", ENGINEER, NOW);
+        return scrap;
+    }
+
+    /** In a lot of 100 parts. */
+    @ParameterizedTest
+    @CsvSource({"60, 0, , 60", "60, 0, 0, 60", "60, 60, 60, 0", "60, 60, 20, 40", "10, 60, 0, 10", "10, 100, 10, 0"})
+    void onlyPartsThatWereStillThereAreRemoved(int affected, long before, @Nullable Integer already, int removed) {
+        Nonconformity scrap = scrap(affected);
+        scrap.close("done", 100, before, already, ENGINEER, NOW);
+        assertThat(scrap.quantityRemoved()).isEqualTo(removed);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "60, 0, 1, invalid",
+        "60, 60, , parts-already-removed",
+        "60, 60, 19, invalid",
+        "60, 60, 61, invalid",
+        "10, 5, 6, invalid",
+        "10, 100, 9, invalid"
+    })
+    void anImpossibleOverlapIsRefused(int affected, long before, @Nullable Integer already, String code) {
+        Nonconformity scrap = scrap(affected);
+        assertThatThrownBy(() -> scrap.close("done", 100, before, already, ENGINEER, NOW))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.code()).isEqualTo(code));
+        assertThat(scrap.status()).isEqualTo(NonconformityStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void reworkRemovesNothing() {
+        Nonconformity rework = new Nonconformity(
+                UUID.randomUUID(),
+                null,
+                new NonconformityReport(UUID.randomUUID(), Severity.MINOR, 5, "Burr"),
+                ENGINEER,
+                NOW);
+        rework.decide(Disposition.REWORK, "why", ENGINEER, NOW);
+        rework.close("done", 100, 60, null, ENGINEER, NOW);
+        assertThat(rework.quantityRemoved()).isNull();
     }
 }

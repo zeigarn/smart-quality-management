@@ -32,6 +32,9 @@ class Nonconformity {
     private Severity severity;
 
     private int quantityAffected;
+    /** How many of these parts left the lot. Fewer than affected, if some were already gone for another reason. */
+    private @Nullable Integer quantityRemoved;
+
     private String description;
 
     @Enumerated(EnumType.STRING)
@@ -98,9 +101,41 @@ class Nonconformity {
         status = NonconformityStatus.OPEN;
     }
 
-    void close(String note, UUID by, Instant now) {
+    /**
+     * @param lotQuantity the size of the lot when it was made
+     * @param removedBefore parts of the lot that other nonconformities have removed
+     * @param alreadyRemoved how many of the affected parts are among them. Null if nobody has said it
+     */
+    void close(
+            String note, int lotQuantity, long removedBefore, @Nullable Integer alreadyRemoved, UUID by, Instant now) {
         requireStatus(NonconformityStatus.IN_PROGRESS, "Only a decision that is being carried out can be closed.");
+        if (disposition == Disposition.SCRAP || disposition == Disposition.RETURN) {
+            quantityRemoved = quantityAffected - overlap(lotQuantity, removedBefore, alreadyRemoved);
+        }
         end(NonconformityStatus.CLOSED, note, by, now);
+    }
+
+    /** A part can have two defects, but it leaves the lot once. Only people know which parts these are. */
+    private int overlap(int lotQuantity, long removedBefore, @Nullable Integer alreadyRemoved) {
+        if (alreadyRemoved == null && removedBefore > 0) {
+            throw ApiException.conflict(
+                    "parts-already-removed",
+                    "%d parts of this lot were already scrapped or returned. Say how many of these %d are among them."
+                            .formatted(removedBefore, quantityAffected));
+        }
+        int overlap = alreadyRemoved == null ? 0 : alreadyRemoved;
+        long least = Math.max(0, quantityAffected + removedBefore - lotQuantity);
+        long most = Math.min(quantityAffected, removedBefore);
+        if (overlap < least || overlap > most) {
+            throw ApiException.invalid(
+                    "alreadyRemoved",
+                    least == most
+                            ? "With %d of %d parts removed, this can only be %d."
+                                    .formatted(removedBefore, lotQuantity, most)
+                            : "With %d of %d parts removed, this is a number from %d to %d."
+                                    .formatted(removedBefore, lotQuantity, least, most));
+        }
+        return overlap;
     }
 
     void cancel(String note, UUID by, Instant now) {
@@ -150,6 +185,11 @@ class Nonconformity {
 
     int quantityAffected() {
         return quantityAffected;
+    }
+
+    @Nullable
+    Integer quantityRemoved() {
+        return quantityRemoved;
     }
 
     UUID reportedBy() {

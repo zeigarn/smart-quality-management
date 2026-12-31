@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param inspectionsUsedAsIs rejected inspections whose parts may be used as they are, with approval
  * @param lastReworkAt when the last rework was finished
- * @param partsRemoved how many parts were scrapped or returned
+ * @param partsRemoved how many parts were scrapped or returned. A part with two defects counts once
  */
 public record LotFindings(
         boolean anyOpen,
@@ -36,8 +36,9 @@ public record LotFindings(
                         .max(Instant::compareTo)
                         .orElse(null),
                 all.stream()
-                        .filter(n -> isClosedAs(n, Disposition.SCRAP) || isClosedAs(n, Disposition.RETURN))
-                        .mapToLong(Nonconformity::quantityAffected)
+                        .map(Nonconformity::quantityRemoved)
+                        .filter(Objects::nonNull)
+                        .mapToLong(Integer::longValue)
                         .sum());
     }
 

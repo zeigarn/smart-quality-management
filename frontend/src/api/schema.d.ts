@@ -780,6 +780,13 @@ export interface components {
             againstRejection: string[];
             againstRelease: string[];
         };
+        Close: {
+            /** Format: int32 */
+            alreadyRemoved: number | null;
+            note: string;
+            /** Format: int32 */
+            version: number;
+        };
         Complete: {
             nonconformity: components["schemas"]["NonconformityReport"] | null;
             /** Format: int32 */
@@ -984,6 +991,10 @@ export interface components {
             productName: string;
             /** Format: int32 */
             quantityAffected: number;
+            /** Format: int32 */
+            quantityRemoved: number | null;
+            /** Format: int64 */
+            removedByOthers: number;
             /** Format: date-time */
             reportedAt: string;
             /** Format: uuid */
@@ -1948,7 +1959,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithNote"];
+                "application/json": components["schemas"]["Close"];
             };
         };
         responses: {

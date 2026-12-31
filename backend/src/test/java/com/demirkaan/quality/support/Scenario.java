@@ -134,13 +134,17 @@ public class Scenario {
     }
 
     public Map<String, Object> report() {
+        return report(4);
+    }
+
+    public Map<String, Object> report(int quantityAffected) {
         return Map.of(
                 "defectTypeId",
                 defectType().id(),
                 "severity",
                 "MAJOR",
                 "quantityAffected",
-                4,
+                quantityAffected,
                 "description",
                 "Diameter too large");
     }
@@ -167,8 +171,12 @@ public class Scenario {
     }
 
     public Answer reported(String lotId) {
+        return reported(lotId, 4);
+    }
+
+    public Answer reported(String lotId, int quantityAffected) {
         return operator()
-                .post("/api/nonconformities", Map.of("lotId", lotId, "report", report()))
+                .post("/api/nonconformities", Map.of("lotId", lotId, "report", report(quantityAffected)))
                 .expect(201);
     }
 
@@ -188,6 +196,13 @@ public class Scenario {
         return by.post(
                 "/api/nonconformities/" + nonconformity.id() + "/close",
                 Map.of("note", "Done", "version", nonconformity.version()));
+    }
+
+    /** @param alreadyRemoved how many of these parts another nonconformity has taken out of the lot before */
+    public Answer close(ApiClient by, Answer nonconformity, int alreadyRemoved) {
+        return by.post(
+                "/api/nonconformities/" + nonconformity.id() + "/close",
+                Map.of("note", "Done", "alreadyRemoved", alreadyRemoved, "version", nonconformity.version()));
     }
 
     /** Decided and carried out by the engineer, with approval where it is needed. */

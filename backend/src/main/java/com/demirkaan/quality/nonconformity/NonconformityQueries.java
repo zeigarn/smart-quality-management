@@ -29,6 +29,8 @@ class NonconformityQueries {
             String defectTypeName,
             Severity severity,
             int quantityAffected,
+            @Nullable Integer quantityRemoved,
+            long removedByOthers,
             String description,
             NonconformityStatus status,
             @Nullable Disposition disposition,
@@ -64,7 +66,9 @@ class NonconformityQueries {
                    d.code as defect_type_code, d.name as defect_type_name,
                    dec.full_name as decided_by_name, app.full_name as approved_by_name,
                    rep.full_name as reported_by_name, clo.full_name as closed_by_name,
-                   a.number as corrective_action_number, a.title as corrective_action_title
+                   a.number as corrective_action_number, a.title as corrective_action_title,
+                   (select coalesce(sum(o.quantity_removed), 0) from nonconformity o
+                    where o.lot_id = n.lot_id and o.id <> n.id) as removed_by_others
             """;
     private static final String FROM = """
             from nonconformity n
