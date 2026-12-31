@@ -12,5 +12,5 @@ import org.springframework.context.annotation.Import;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import({TestDatabase.class, TestUsers.class})
+@Import({TestDatabase.class, TestUsers.class, Scenario.class})
 public @interface IntegrationTest {}
