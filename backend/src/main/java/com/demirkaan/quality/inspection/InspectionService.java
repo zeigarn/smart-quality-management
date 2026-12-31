@@ -4,6 +4,7 @@ import com.demirkaan.quality.audit.AuditLog;
 import com.demirkaan.quality.catalog.Catalog;
 import com.demirkaan.quality.catalog.CharacteristicDetails;
 import com.demirkaan.quality.catalog.PlanDetails;
+import com.demirkaan.quality.inspection.InspectionQueries.InspectionView;
 import com.demirkaan.quality.inspection.MeasurementRepository.Count;
 import com.demirkaan.quality.inspection.MeasurementRepository.MeasurementView;
 import com.demirkaan.quality.lot.LotInfo;
@@ -26,13 +27,18 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Every method that changes something locks the lot first, so all of them take the locks in the same order. */
+/**
+ * Every method that changes something locks the lot first, so all of them take the locks in the same order. The answer
+ * is read before the lock ends. Otherwise it could already contain the version of the next person, and this one would
+ * remove their values with the next save.
+ */
 @Service
 @Transactional
 class InspectionService {
 
     private final InspectionRepository inspections;
     private final MeasurementRepository measurements;
+    private final InspectionQueries queries;
     private final Lots lots;
     private final Catalog catalog;
     private final Nonconformities nonconformities;
@@ -42,6 +48,7 @@ class InspectionService {
     InspectionService(
             InspectionRepository inspections,
             MeasurementRepository measurements,
+            InspectionQueries queries,
             Lots lots,
             Catalog catalog,
             Nonconformities nonconformities,
@@ -49,6 +56,7 @@ class InspectionService {
             Clock clock) {
         this.inspections = inspections;
         this.measurements = measurements;
+        this.queries = queries;
         this.lots = lots;
         this.catalog = catalog;
         this.nonconformities = nonconformities;
@@ -57,7 +65,7 @@ class InspectionService {
     }
 
     @Access.Staff
-    public UUID start(CurrentUser user, UUID lotId) {
+    public InspectionView start(CurrentUser user, UUID lotId) {
         LotInfo lot = lots.lockUndecided(lotId);
         if (nonconformities.findings(lotId).anyOpen()) {
             throw ApiException.conflict(
@@ -72,11 +80,11 @@ class InspectionService {
                 "inspection",
                 inspection.id(),
                 Map.of("lotNumber", lot.lotNumber(), "planRevision", plan.revision()));
-        return inspection.id();
+        return queries.get(inspection.id());
     }
 
     @Access.Staff
-    public void saveMeasurements(CurrentUser user, UUID id, List<MeasurementInput> values, int version) {
+    public InspectionView saveMeasurements(CurrentUser user, UUID id, List<MeasurementInput> values, int version) {
         Inspection inspection = lock(id, version);
         inspection.requireInProgress();
         Set<String> places = new HashSet<>();
@@ -86,13 +94,15 @@ class InspectionService {
             }
         }
         PlanDetails plan = catalog.plan(inspection.planId());
-        List<String> corrections = corrections(plan, measurements.list(id), values);
+        List<MeasurementView> before = measurements.list(id);
+        List<String> corrections = corrections(plan, before, values);
         measurements.replace(id, plan, values, user.id());
         inspections.touch(id);
         if (!corrections.isEmpty()) {
             audit.record(
                     user, "inspection.corrected", "inspection", id, Map.of("changes", String.join("; ", corrections)));
         }
+        return queries.get(id);
     }
 
     /** Values that were saved before and are different now. A first entry is no correction. */
@@ -130,7 +140,7 @@ class InspectionService {
      * @param report what was found. Needed only if a value does not conform
      */
     @Access.Staff
-    public void complete(CurrentUser user, UUID id, @Nullable NonconformityReport report, int version) {
+    public InspectionView complete(CurrentUser user, UUID id, @Nullable NonconformityReport report, int version) {
         Inspection inspection = lock(id, version);
         inspection.requireInProgress();
         PlanDetails plan = catalog.plan(inspection.planId());
@@ -162,10 +172,11 @@ class InspectionService {
         if (report != null) {
             nonconformities.open(user, inspection.lotId(), id, report);
         }
+        return queries.get(id);
     }
 
     @Access.EngineerOrManager
-    public void cancel(CurrentUser user, UUID id, String reason, int version) {
+    public InspectionView cancel(CurrentUser user, UUID id, String reason, int version) {
         Inspection inspection = lock(id, version);
         inspection.requireInProgress();
         // Otherwise cancelling would be a way around the nonconformity and its decision.
@@ -177,7 +188,9 @@ class InspectionService {
                             .formatted(nonconforming));
         }
         inspection.cancel(reason, user.id(), clock.instant());
+        inspections.flush();
         audit.record(user, "inspection.cancelled", "inspection", id, Map.of("reason", reason));
+        return queries.get(id);
     }
 
     private Inspection lock(UUID id, int version) {

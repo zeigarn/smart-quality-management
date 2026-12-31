@@ -10,8 +10,13 @@ import com.demirkaan.quality.support.Concurrently;
 import com.demirkaan.quality.support.IntegrationTest;
 import com.demirkaan.quality.support.Scenario;
 import com.demirkaan.quality.support.TestUsers;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -175,5 +180,43 @@ class CorrectiveActionIT {
                         .get("/api/corrective-actions/" + action.id())
                         .text("status"))
                 .isEqualTo("VERIFICATION");
+    }
+
+    /**
+     * A page with the newest version but without the newest task would let a manager decide about work they have not
+     * seen. Every answer has to be a state that really existed.
+     */
+    @Test
+    void anAnswerNeverMixesTheVersionOfOneStateWithTheTasksOfAnother() {
+        Answer action = open(scenario.engineer());
+        Set<String> real = ConcurrentHashMap.newKeySet();
+        real.add(state(action));
+        AtomicBoolean done = new AtomicBoolean();
+        Callable<Set<String>> reader = () -> {
+            Set<String> seen = new HashSet<>();
+            while (!done.get()) {
+                seen.add(state(scenario.manager().get("/api/corrective-actions/" + action.id())));
+            }
+            return seen;
+        };
+        Callable<Set<String>> writer = () -> {
+            try {
+                Answer now = action;
+                for (int i = 0; i < 60; i++) {
+                    now = task(now, scenario.operator());
+                    real.add(state(now));
+                }
+            } finally {
+                done.set(true);
+            }
+            return Set.of();
+        };
+        List<Set<String>> seen = Concurrently.run(writer, reader, reader, reader);
+        seen.forEach(states -> assertThat(real).containsAll(states));
+    }
+
+    private static String state(Answer action) {
+        return "version " + action.version() + ", tasks "
+                + action.body().path("tasks").size();
     }
 }

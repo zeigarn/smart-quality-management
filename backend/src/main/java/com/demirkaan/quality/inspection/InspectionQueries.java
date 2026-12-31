@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
@@ -70,6 +71,8 @@ class InspectionQueries {
                 .list();
     }
 
+    /** Several queries, but one state: the version always belongs to the values. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public InspectionView get(UUID id) {
         InspectionSummary summary = jdbc.sql(SELECT + " where i.id = :id")
                 .param("id", id)

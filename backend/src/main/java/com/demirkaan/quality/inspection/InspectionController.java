@@ -58,7 +58,7 @@ class InspectionController {
     @PostMapping("/lots/{lotId}/inspections")
     @ResponseStatus(HttpStatus.CREATED)
     InspectionView start(@PathVariable UUID lotId, @AuthenticationPrincipal CurrentUser user) {
-        return queries.get(inspections.start(user, lotId));
+        return inspections.start(user, lotId);
     }
 
     @GetMapping("/inspections/{id}")
@@ -71,22 +71,19 @@ class InspectionController {
             @PathVariable UUID id,
             @Valid @RequestBody SaveMeasurements body,
             @AuthenticationPrincipal CurrentUser user) {
-        inspections.saveMeasurements(user, id, body.measurements(), body.version());
-        return queries.get(id);
+        return inspections.saveMeasurements(user, id, body.measurements(), body.version());
     }
 
     @PostMapping("/inspections/{id}/complete")
     InspectionView complete(
             @PathVariable UUID id, @Valid @RequestBody Complete body, @AuthenticationPrincipal CurrentUser user) {
-        inspections.complete(user, id, body.nonconformity(), body.version());
-        return queries.get(id);
+        return inspections.complete(user, id, body.nonconformity(), body.version());
     }
 
     @PostMapping("/inspections/{id}/cancel")
     InspectionView cancel(
             @PathVariable UUID id, @Valid @RequestBody Cancel body, @AuthenticationPrincipal CurrentUser user) {
-        inspections.cancel(user, id, body.reason().strip(), body.version());
-        return queries.get(id);
+        return inspections.cancel(user, id, body.reason().strip(), body.version());
     }
 
     /** What still stands in the way of a release or a rejection. */

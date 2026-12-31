@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
@@ -114,6 +115,8 @@ class CorrectiveActionQueries {
         return Page.of(items, total, page);
     }
 
+    /** Two queries, but one state. Otherwise the newest version could come with an older list of tasks. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ActionView get(UUID id) {
         List<TaskView> tasks = jdbc.sql(TASKS + " where a.id = :id order by t.due_on, t.id")
                 .param("id", id)
