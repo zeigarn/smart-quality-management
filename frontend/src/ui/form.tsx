@@ -3,7 +3,9 @@ import {
   createContext,
   Fragment,
   useContext,
+  useEffect,
   useId,
+  useRef,
   useState,
   type ComponentProps,
   type FormEvent,
@@ -243,6 +245,7 @@ export function Form({ onSubmit, submit, done, look, children, onCancel, cancel 
   const notify = useNotify()
   const client = useQueryClient()
   const loadAgain = useContext(LoadAgain)
+  const form = useRef<HTMLFormElement>(null)
 
   async function submitted(values: Values) {
     try {
@@ -255,19 +258,19 @@ export function Form({ onSubmit, submit, done, look, children, onCancel, cancel 
 
   async function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = event.currentTarget
-    const values = new Values(new FormData(form))
+    const values = new Values(new FormData(event.currentTarget))
     // Inside "async", so that a mistake found while reading the values is shown too.
     if (await run(() => submitted(values))) {
       if (done) notify(done)
-    } else {
-      // After the messages have been drawn. The person continues where something has to be corrected.
-      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid]')?.focus())
     }
   }
+  // An effect, because it runs when the messages are there. The person continues where something has to be corrected.
+  useEffect(() => {
+    if (error) form.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus()
+  }, [error])
   return (
     <Errors value={error}>
-      <form onSubmit={(event) => void handle(event)} noValidate className="grid gap-5">
+      <form ref={form} onSubmit={(event) => void handle(event)} noValidate className="grid gap-5">
         {children}
         <ErrorMessage error={error} />
         {error?.code === 'stale' && (

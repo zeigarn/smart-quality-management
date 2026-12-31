@@ -125,3 +125,28 @@ it('finds an empty list and a doubtful number before the server is asked', async
     expect(screen.getByLabelText('Note')).toBeInvalid()
   }
 })
+
+it('goes to the first mistake even if the browser draws before the messages are there', async () => {
+  vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
+    draw(0)
+    return 0
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Form
+        submit="Send"
+        onSubmit={() =>
+          Promise.reject(
+            new ApiError(400, 'invalid', 'Correct it.', [{ field: 'note', message: 'Fill in this field.' }]),
+          )
+        }
+      >
+        <Input label="Parts" name="parts" />
+        <Input label="Note" name="note" />
+      </Form>
+    </QueryClientProvider>,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await vi.waitFor(() => expect(screen.getByLabelText('Note')).toHaveFocus())
+  vi.unstubAllGlobals()
+})
