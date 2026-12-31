@@ -27,7 +27,7 @@ export function ReportFields({ quantity }: { quantity: number }) {
             </option>
           ))}
         </Select>
-        <Select label="Severity" name="severity" defaultValue="MAJOR">
+        <Select label="Severity" name="severity">
           {options(severities)}
         </Select>
       </div>
@@ -46,7 +46,7 @@ export function ReportFields({ quantity }: { quantity: number }) {
 export function readReport(values: Values) {
   return {
     defectTypeId: values.choice('defectTypeId'),
-    severity: values.text('severity') as Severity,
+    severity: values.choice('severity') as Severity,
     quantityAffected: values.number('quantityAffected'),
     description: values.text('description'),
   }

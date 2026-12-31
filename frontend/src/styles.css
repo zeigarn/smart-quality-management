@@ -1,42 +1,48 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/instrument-sans/wdth.css';
+@import '@fontsource-variable/saira/standard.css';
 
 /*
- * Colours by meaning. The accent is the blue that toolmakers rub on a surface to see where it touches. The lot
- * colours are those of the tags that hang on parts in a workshop.
+ * The face of a measuring instrument. The page is the grey case, and only what somebody operates lies on a light face
+ * plate. Ink does all the work. Red is kept for one thing: a value or a part that is not as it should be.
  *
- * Corners get smaller from the outside in: a surface, a field or button on it, and what lies inside a field.
+ * One typeface, narrower the larger it is: text at 100 %, headings at 82 %, readings at 75 %.
  */
+/* A window so low that a bar would cover what one types: a phone on its side, or a large zoom. */
+@custom-variant low (@media (max-height: 32rem));
+
 @theme {
-  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-sans: 'Saira Variable', system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
   --color-*: initial;
-  --color-ground: light-dark(#f4f6f8, #0c1014);
-  --color-paper: light-dark(#ffffff, #161b21);
-  --color-raised: light-dark(#ffffff, #1d232a);
-  --color-ink: light-dark(#10171d, #edf1f4);
-  --color-muted: light-dark(#586470, #a1adb8);
-  --color-line: light-dark(#dfe5ea, #29313a);
-  --color-field: light-dark(#828f9b, #6d7a87);
-  --color-accent: light-dark(#2142ab, #a3b8ff);
-  --color-accent-strong: light-dark(#17307f, #c5d2ff);
-  --color-on-accent: light-dark(#ffffff, #0c1433);
-  --color-wash: light-dark(#e8edfb, #1f2943);
-  --color-hold: light-dark(#784a00, #ffce73);
-  --color-hold-wash: light-dark(#ffefcb, #392c11);
-  --color-go: light-dark(#0d6038, #80dca7);
-  --color-go-wash: light-dark(#dcf3e5, #14301f);
-  --color-stop: light-dark(#ab1f1b, #ffa199);
-  --color-stop-wash: light-dark(#fde8e6, #3f1d1b);
-  --radius-2xl: 0.75rem;
-  --radius-xl: 0.5rem;
-  --radius-lg: 0.375rem;
-  --shadow-surface:
-    0 0 0 1px light-dark(rgb(16 23 29 / 0.05), rgb(255 255 255 / 0.06)),
-    0 1px 2px light-dark(rgb(16 23 29 / 0.05), transparent);
+  --color-ground: light-dark(#e0e3df, #15181a);
+  --color-paper: light-dark(#f7f8f5, #202427);
+  --color-raised: light-dark(#ffffff, #2a2f33);
+  --color-ink: light-dark(#14171a, #eef0ec);
+  --color-muted: light-dark(#4a5154, #a9b1b1);
+  --color-line: light-dark(#c1c6c2, #383f43);
+  --color-field: light-dark(#767d7a, #7d8688);
+  --color-hatch: light-dark(#c6cbc6, #394044);
+  --color-accent: light-dark(#14171a, #eef0ec);
+  --color-accent-strong: light-dark(#14171a, #eef0ec);
+  --color-on-accent: light-dark(#ffffff, #14171a);
+  --color-wash: light-dark(#eceeea, #2f3539);
+  --color-bar: light-dark(#14171a, #08090a);
+  --color-on-bar: #ffffff;
+  --color-stop-on-bar: #ff9a82;
+  --color-hold: light-dark(#6b4200, #f7c668);
+  --color-hold-wash: light-dark(#f7e3b5, #3a2d12);
+  --color-go: light-dark(#14523a, #8fd6b0);
+  --color-go-wash: light-dark(#d5e6da, #1c3529);
+  --color-stop: light-dark(#ae220b, #ff8a70);
+  --color-stop-wash: light-dark(#f8ddd6, #43201a);
+  --radius-2xl: 0.375rem;
+  --radius-xl: 0.1875rem;
+  --radius-lg: 0.125rem;
+  --shadow-surface: inset 0 0 0 1px light-dark(#ffffff, #30363a), 0 0 0 1px light-dark(#aeb4b0, #0a0c0d);
   --shadow-sheet:
-    0 0 0 1px light-dark(rgb(16 23 29 / 0.06), rgb(255 255 255 / 0.1)), 0 24px 64px -12px rgb(6 12 18 / 0.4);
-  --shadow-bar:
-    0 0 0 1px light-dark(rgb(16 23 29 / 0.07), rgb(255 255 255 / 0.1)), 0 10px 28px -8px rgb(6 12 18 / 0.28);
+    0 0 0 1px light-dark(rgb(16 23 29 / 0.2), rgb(255 255 255 / 0.14)), 0 24px 64px -12px rgb(6 12 18 / 0.5);
   --ease-settle: cubic-bezier(0.2, 0.9, 0.25, 1.08);
 }
 
@@ -53,8 +59,9 @@
   body {
     background: var(--color-ground);
     color: var(--color-ink);
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    font-size: 1.0625rem;
+    font-stretch: 100%;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
   }
   h1,
@@ -65,19 +72,20 @@
     text-wrap: pretty;
   }
   h1 {
-    font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.25rem);
-    line-height: 1.12;
-    font-weight: 650;
-    letter-spacing: -0.022em;
+    font-size: clamp(2rem, 1.6rem + 1.6vw, 2.75rem);
+    line-height: 1.05;
+    font-weight: 500;
+    font-stretch: 82%;
+    letter-spacing: -0.012em;
   }
   h2 {
-    font-size: 1.125rem;
-    line-height: 1.3;
-    font-weight: 620;
-    letter-spacing: -0.01em;
+    font-size: 1.375rem;
+    line-height: 1.25;
+    font-weight: 500;
+    font-stretch: 87%;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
   /* Not smaller than 16 px, or phones zoom in when a field is touched. */
@@ -85,7 +93,8 @@
   select,
   textarea {
     background: var(--color-raised);
-    font-size: 1rem;
+    font-size: 1.0625rem;
+    font-stretch: 100%;
   }
   button,
   select,
@@ -104,7 +113,7 @@
     width: 100%;
     max-width: none;
     max-height: min(92dvh, 52rem);
-    border-radius: 1rem 1rem 0 0;
+    border-radius: 0.375rem 0.375rem 0 0;
     background: var(--color-raised);
     color: var(--color-ink);
     box-shadow: var(--shadow-sheet);
@@ -115,7 +124,7 @@
       width: calc(100% - 3rem);
       max-width: 36rem;
       height: fit-content;
-      border-radius: 1rem;
+      border-radius: 0.375rem;
       animation-name: sheet-in;
     }
   }
@@ -127,8 +136,24 @@
   .sheet-private::backdrop {
     background: var(--color-ground);
   }
+  /* As wide as the window, while what stands in it keeps the edges of the page. */
+  .bar {
+    margin-inline: calc(50% - 50vw);
+    padding-inline: calc(50vw - 50%);
+  }
+  /* What an instrument reads. */
+  .reading {
+    font-weight: 300;
+    font-stretch: 75%;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .beyond {
+    background: repeating-linear-gradient(-45deg, var(--color-hatch) 0 1.5px, transparent 1.5px 7px);
+  }
   .needle-settles {
-    animation: settle 1.5s var(--ease-settle) both;
+    animation: settle 1.6s var(--ease-settle) both;
   }
 }
 
@@ -151,16 +176,13 @@
 }
 @keyframes settle {
   0% {
-    left: 6%;
+    transform: translateX(-42%);
   }
   45% {
-    left: 66%;
+    transform: translateX(13%);
   }
   72% {
-    left: 45%;
-  }
-  100% {
-    left: 50%;
+    transform: translateX(-4%);
   }
 }
 
@@ -172,4 +194,9 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* The browser draws this cross in its own blue. The text can be deleted like any other. */
+[type='search']::-webkit-search-cancel-button {
+  display: none;
 }

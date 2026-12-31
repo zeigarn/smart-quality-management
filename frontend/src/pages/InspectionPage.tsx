@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { api, ApiError, data, type Schemas } from '../api/client'
 import { formatExcess, formatLimits, parseNumber } from '../format'
 import { ncNumber } from '../labels'
 import { useCan, useMe } from '../session'
 import { Button, ErrorMessage, Form, TextArea, useSubmit } from '../ui/form'
-import { Gauge, isWithin } from '../ui/gauge'
+import { isWithin, Ruler } from '../ui/gauge'
 import { History } from '../ui/History'
 import { BackLink, Facts, Loaded, PageTitle, Panel, Signed, TextLink } from '../ui/layout'
 import { useNotify } from '../ui/notice'
@@ -56,7 +56,7 @@ export function InspectionPage() {
 function Finished({ inspection }: { inspection: Inspection }) {
   const { summary, plan, measurements } = inspection
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-10">
       <NotSaved inspection={inspection} />
       <Panel plain>
         <Facts
@@ -77,33 +77,89 @@ function Finished({ inspection }: { inspection: Inspection }) {
           ]}
         />
       </Panel>
-      {plan.characteristics.map((c) => (
-        <Panel key={c.id} title={c.name} side={<span className="text-muted">{formatLimits(c)}</span>}>
-          <ol className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:grid-cols-5">
-            {samples(c).map((sampleNo) => {
-              const m = measurements.find((x) => x.characteristicId === c.id && x.sampleNo === sampleNo)
-              return (
-                <li key={sampleNo}>
-                  <p className="mb-1 flex items-baseline justify-between gap-2 tabular-nums">
-                    <span className="text-muted">{sampleNo}</span>
-                    <span className={`text-xl font-semibold ${m && !m.conforming ? 'text-stop' : ''}`}>
-                      {m ? (m.numericValue ?? (m.attributeOk ? 'OK' : 'Not OK')) : 'No value'}
-                    </span>
-                  </p>
-                  {c.kind === 'NUMERIC' && <Gauge value={m?.numericValue ?? null} limits={c} />}
-                  {m && !m.conforming && (
-                    <p className="mt-1 text-sm font-medium text-stop">
-                      {(m.numericValue !== null && formatExcess(m.numericValue, c)) || 'Does not conform'}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {plan.characteristics.map((c) => (
+          <Plate
+            key={c.id}
+            characteristic={c}
+            values={samples(c).map(
+              (n) => measurements.find((x) => x.characteristicId === c.id && x.sampleNo === n)?.numericValue ?? null,
+            )}
+          >
+            <ol className={row(c)}>
+              {samples(c).map((sampleNo) => {
+                const m = measurements.find((x) => x.characteristicId === c.id && x.sampleNo === sampleNo)
+                const decimals = decimalsOf(c, measurements)
+                return (
+                  <li key={sampleNo} className="min-w-0">
+                    <p className="text-muted">Sample {sampleNo}</p>
+                    <p className={`reading my-1 ${sizeOf(c, 6)} ${m && !m.conforming ? 'text-stop' : ''}`}>
+                      {m ? (m.numericValue?.toFixed(decimals) ?? (m.attributeOk ? 'OK' : 'Not OK')) : 'No value'}
                     </p>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        </Panel>
-      ))}
+                    {m && !m.conforming && (
+                      <p className="font-medium text-stop">
+                        {(m.numericValue !== null && formatExcess(m.numericValue, c)) || 'Does not conform'}
+                      </p>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+          </Plate>
+        ))}
+      </div>
       <History entityId={summary.id} />
     </div>
+  )
+}
+
+/**
+ * All values of a characteristic are shown with as many decimals as the most exact of them, and at least as many as its
+ * limits have. The end of "20.00" says how exactly it was measured.
+ */
+function decimalsOf(c: Characteristic, all: Inspection['measurements']) {
+  const numbers = [
+    c.lowerLimit,
+    c.upperLimit,
+    ...all.filter((m) => m.characteristicId === c.id).map((m) => m.numericValue),
+  ]
+  return Math.max(0, ...numbers.map((n) => (String(n ?? '').split('.')[1] ?? '').length))
+}
+
+/** Many samples need the whole width, a few of them share it with another characteristic. */
+const isWide = (c: Characteristic) => c.sampleSize > 3
+const row = (c: Characteristic) =>
+  `grid grid-cols-2 gap-x-5 gap-y-5 sm:gap-x-8 ${isWide(c) ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-3'}`
+/** Long numbers are set smaller, so they stay whole. */
+const sizeOf = (c: Characteristic, length: number) =>
+  length > 6 ? 'text-[2.25rem]' : isWide(c) ? 'text-[3rem] lg:text-[4.5rem]' : 'text-[3rem] lg:text-[3.5rem]'
+
+/** The same for all fields of a row, whatever stands in them. */
+const heightOf = (c: Characteristic) => (isWide(c) ? 'h-13.5 lg:h-20' : 'h-13.5 lg:h-15.5')
+
+/** One characteristic with all its samples, and the ruler on which they lie. */
+function Plate({
+  characteristic: c,
+  values,
+  children,
+}: {
+  characteristic: Characteristic
+  values: (number | null)[]
+  children: ReactNode
+}) {
+  return (
+    <section
+      className={`min-w-0 overflow-hidden rounded-2xl bg-paper shadow-surface ${isWide(c) ? 'lg:col-span-2' : ''}`}
+    >
+      <div className="p-5 sm:px-7 sm:pt-6">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2>{c.name}</h2>
+          <p className="text-muted">{formatLimits(c)}</p>
+        </div>
+        {children}
+      </div>
+      {c.kind === 'NUMERIC' && <Ruler values={values} limits={c} />}
+    </section>
   )
 }
 
@@ -149,11 +205,12 @@ function NotSaved({ inspection }: { inspection: Inspection }) {
 /** A value as it is shown outside its field. */
 const inWords = (text: string) => ({ yes: 'OK', no: 'Not OK', '': 'no value' })[text.trim()] ?? text.trim()
 
-function toEntries(inspection: Inspection): Entries {
+function toEntries({ plan, measurements }: Inspection): Entries {
+  const decimals = new Map(plan.characteristics.map((c) => [c.id, decimalsOf(c, measurements)]))
   return Object.fromEntries(
-    inspection.measurements.map((m) => [
+    measurements.map((m) => [
       place(m.characteristicId, m.sampleNo),
-      m.numericValue !== null ? String(m.numericValue) : m.attributeOk ? 'yes' : 'no',
+      m.numericValue !== null ? m.numericValue.toFixed(decimals.get(m.characteristicId)) : m.attributeOk ? 'yes' : 'no',
     ]),
   )
 }
@@ -205,7 +262,8 @@ function Measuring({ inspection }: { inspection: Inspection }) {
   )
   const count = (j: Judgement) => all.filter((x) => x.judgement === j).length
   const failing = count('fails')
-  const missing = count('empty') + count('unreadable')
+  const unreadable = count('unreadable')
+  const missing = count('empty') + unreadable
   const undecided = Object.keys(conflicts).length
   // A conflict keeps the value it started from, so leaving the page is no decision.
   const draftOf = (fields: { entries: Entries; conflicts: Draft }): Draft => ({
@@ -226,8 +284,11 @@ function Measuring({ inspection }: { inspection: Inspection }) {
   const params = { path: { id: summary.id } }
 
   async function save() {
+    const stored = toEntries(base)
     const measurements = all
-      .filter((x) => x.judgement === 'conforms' || x.judgement === 'fails')
+      // What cannot be read is no reason to remove the value that is saved. It stays until there is a new one.
+      .map((x) => (x.judgement === 'unreadable' ? { ...x, text: stored[place(x.c.id, x.n)] ?? '' } : x))
+      .filter(({ text }) => text.trim() !== '')
       .map(({ c, n, text }) => ({
         characteristicId: c.id,
         sampleNo: n,
@@ -279,19 +340,29 @@ function Measuring({ inspection }: { inspection: Inspection }) {
     if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
     event.preventDefault()
     const fields = [...(grid.current?.querySelectorAll('input') ?? [])]
-    fields[fields.indexOf(event.target) + 1]?.focus()
+    const field = fields[fields.indexOf(event.target) + 1]
+    field?.focus()
+    // What is typed next replaces the old value. Otherwise "19.99" would become "19.9920.00".
+    if (field?.type === 'text') field.select()
   }
 
   const close = () => setStep('measuring')
   return (
     <>
-      <p className="-mt-4 mb-8 text-muted">
+      <p className="-mt-3 mb-6 text-muted lg:-mt-5">
         {summary.productCode} {summary.productName}, plan revision {plan.revision}, started by {summary.startedByName}
       </p>
-      <div ref={grid} onKeyDown={next} className="grid gap-8">
+      <div ref={grid} onKeyDown={next} className="grid items-start gap-5 lg:grid-cols-2">
         {plan.characteristics.map((c) => (
-          <Panel key={c.id} title={c.name} side={<span className="font-medium text-muted">{formatLimits(c)}</span>}>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-5">
+          <Plate
+            key={c.id}
+            characteristic={c}
+            values={samples(c).map((n) => {
+              const text = entries[place(c.id, n)] ?? ''
+              return judge(c, text) === 'conforms' || judge(c, text) === 'fails' ? parseNumber(text) : null
+            })}
+          >
+            <div className={row(c)}>
               {samples(c).map((n) => {
                 const at = place(c.id, n)
                 const conflict = conflicts[at]
@@ -313,7 +384,7 @@ function Measuring({ inspection }: { inspection: Inspection }) {
                 )
               })}
             </div>
-          </Panel>
+          </Plate>
         ))}
       </div>
 
@@ -362,16 +433,9 @@ function Measuring({ inspection }: { inspection: Inspection }) {
         </Sheet>
       )}
 
-      {/* What scrolls below the bar fades out, so no row is cut in half. */}
-      <div className="pointer-events-none sticky bottom-(--dock) z-10 -mx-2 bg-linear-to-t from-ground from-65% px-2 pt-14 pb-4">
-        <div className="pointer-events-auto overflow-hidden rounded-2xl bg-raised shadow-bar">
-          <div aria-hidden="true" className="h-1 bg-line">
-            <div
-              className={`h-full transition-[width] duration-500 ${failing > 0 ? 'bg-stop' : 'bg-go'}`}
-              style={{ width: `${((all.length - missing) / all.length) * 100}%` }}
-            />
-          </div>
-          <div className="grid gap-3 px-4 py-3.5 sm:px-5">
+      <div className="bar low:static sticky bottom-(--dock) z-10 mt-8 bg-bar py-4 text-on-bar lg:-mb-10">
+        <div>
+          <div className="grid gap-3">
             {!outdated && <ErrorMessage error={error} />}
             {(outdated || isStale(error)) && (
               <div role="alert" className="grid justify-items-start gap-3 rounded-xl bg-hold-wash p-4 text-hold">
@@ -390,25 +454,58 @@ function Measuring({ inspection }: { inspection: Inspection }) {
                 Choose which one counts in the marked {undecided === 1 ? 'field' : 'fields'}.
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <p role="status" className="tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              {/* One line for each value, in the order of the page. */}
+              <div aria-hidden="true" className="flex h-9 items-center gap-1.5 max-sm:hidden">
+                {all.length <= 40 &&
+                  all.map(({ c, n, judgement }) => (
+                    <span
+                      key={place(c.id, n)}
+                      className={`w-1 transition-colors ${n === 1 ? 'ml-2 first:ml-0' : ''} ${
+                        judgement === 'fails'
+                          ? 'h-9 bg-stop-on-bar'
+                          : judgement === 'conforms'
+                            ? 'h-6.5 bg-on-bar'
+                            : 'h-6.5 bg-on-bar/30'
+                      }`}
+                    />
+                  ))}
+              </div>
+              <p role="status" className="mr-auto tabular-nums">
                 <span className="font-semibold">
                   {all.length - missing} of {all.length}
                 </span>{' '}
                 values
                 {failing > 0 && ', '}
-                {failing > 0 && <span className="font-semibold text-stop">{failing} outside the limits</span>}
-                {saved ? '' : ', not saved yet'}
+                {failing > 0 && (
+                  <span className="font-semibold text-stop-on-bar">
+                    {failing} outside<span className="max-sm:sr-only"> the limits</span>
+                  </span>
+                )}
+                {unreadable > 0 && ', '}
+                {unreadable > 0 && <span className="font-semibold text-stop-on-bar">{unreadable} cannot be read</span>}
+                {!saved && <span className="max-sm:sr-only">, not saved yet</span>}
               </p>
               <div className="flex gap-2.5">
                 <Button
-                  look="secondary"
+                  look="barSecondary"
                   disabled={pending || saved || undecided > 0}
-                  onClick={() => void run(save).then((worked) => worked && notify('Values saved'))}
+                  onClick={() =>
+                    void run(save).then(
+                      (worked) =>
+                        worked &&
+                        notify(
+                          unreadable === 0
+                            ? 'Values saved'
+                            : `Saved, but not ${unreadable === 1 ? 'the value' : `the ${unreadable} values`} that cannot be read`,
+                        ),
+                    )
+                  }
                 >
                   Save
                 </Button>
                 <Button
+                  look="bar"
                   disabled={pending || missing > 0 || undecided > 0}
                   onClick={() => (failing > 0 ? setStep('describing') : void run(() => complete(null)))}
                 >
@@ -439,21 +536,20 @@ function Choice({
   author?: string
   onChoose: (text: string) => void
 }) {
-  const button =
-    'grid min-h-11 w-full content-center rounded-lg bg-raised px-3 py-1.5 text-left transition-colors hover:bg-wash'
+  const button = 'grid min-h-12 w-full content-center bg-raised px-3 py-1.5 text-left transition-colors hover:bg-wash'
   return (
     <div role="group" aria-label={`${label}, two values`} className="min-w-0">
-      <p aria-hidden="true" className="mb-1.5 text-sm text-muted">
+      <p aria-hidden="true" className="mb-1.5 text-muted">
         Sample {sampleNo}
       </p>
-      <div className="grid gap-1 rounded-xl bg-hold-wash p-1 ring-1 ring-hold">
+      <div className="grid gap-0.5 bg-hold p-0.5">
         {[
           { text: mine, whose: 'Yours' },
           { text: theirs, whose: author },
         ].map(({ text, whose }) => (
           <button key={whose} type="button" className={button} onClick={() => onChoose(text)}>
             <span className="sr-only">{label}:</span>{' '}
-            <span className="text-lg leading-6 font-semibold break-words tabular-nums">{inWords(text)}</span>{' '}
+            <span className="text-xl leading-7 font-semibold break-words tabular-nums">{inWords(text)}</span>{' '}
             <span className="text-sm break-words text-muted">{whose}</span>
           </button>
         ))}
@@ -480,17 +576,17 @@ function Sample({
   if (c.kind === 'ATTRIBUTE') {
     return (
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-sm text-muted">Sample {sampleNo}</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-ground p-1">
+        <legend className="mb-1.5 text-muted">Sample {sampleNo}</legend>
+        <div className="grid grid-cols-2 rounded-xl border border-field bg-raised">
           {(['yes', 'no'] as const).map((value) => (
             <label
               key={value}
-              className={`relative flex min-h-10 items-center justify-center rounded-lg text-center font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+              className={`relative flex min-h-14 items-center justify-center text-center text-lg font-medium transition-colors not-first:border-l not-first:border-field has-focus-visible:z-1 has-focus-visible:outline-3 has-focus-visible:outline-ink ${
                 text !== value
                   ? 'text-muted hover:text-ink'
                   : value === 'yes'
-                    ? 'bg-go-wash text-go shadow-surface'
-                    : 'bg-stop-wash text-stop shadow-surface'
+                    ? 'bg-ink text-ground'
+                    : 'bg-stop text-on-accent'
               }`}
             >
               <input
@@ -518,32 +614,28 @@ function Sample({
   }[judgement]
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1.5 block text-sm text-muted">
+      <label htmlFor={id} className="block text-muted">
         <span aria-hidden="true">Sample {sampleNo}</span>
         <span className="sr-only">{label}</span>
       </label>
-      <div
-        className={`rounded-xl border bg-raised transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${
-          wrong ? 'border-stop ring-1 ring-stop' : 'border-field hover:border-ink'
+      {/* It reads like a display. The line below it says that something can be entered. */}
+      <input
+        id={id}
+        inputMode="decimal"
+        autoComplete="off"
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        // Out from under the bar.
+        onFocus={(e) => e.target.scrollIntoView({ block: 'nearest' })}
+        aria-invalid={wrong || undefined}
+        aria-describedby={`${id}-verdict`}
+        className={`reading block w-full scroll-mb-48 my-2.5 max-sm:scroll-mb-60 border-b-2 bg-transparent transition-colors outline-none focus:bg-raised focus:shadow-[0_0_0_6px_var(--color-raised),0_0_0_8px_var(--color-ink)] ${heightOf(c)} ${sizeOf(c, text.length)} ${
+          wrong ? 'border-stop text-stop' : text ? 'border-line hover:border-ink' : 'border-ink'
         }`}
-      >
-        <input
-          id={id}
-          inputMode="decimal"
-          autoComplete="off"
-          value={text}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={wrong || undefined}
-          aria-describedby={`${id}-verdict`}
-          className={`w-full rounded-t-xl bg-transparent scroll-mb-40 px-3 pt-2.5 pb-1 text-2xl leading-9 font-semibold tracking-tight tabular-nums outline-none sm:px-3.5 sm:text-[1.75rem] ${wrong ? 'text-stop' : ''}`}
-        />
-        <div className="px-3 pb-2.5 sm:px-3.5">
-          <Gauge value={number} limits={c} />
-        </div>
-      </div>
+      />
       <p
         id={`${id}-verdict`}
-        className={`mt-1 min-h-5 text-sm font-medium ${judgement === 'conforms' ? 'text-go' : 'text-stop'}`}
+        className={`min-h-6 ${judgement === 'conforms' ? 'text-muted' : 'font-semibold text-stop'}`}
       >
         {verdict}
       </p>

@@ -44,7 +44,11 @@ export function AuditPage() {
                     cell: (e) => {
                       const [path, name] = records[e.entityType] ?? []
                       return path && name && can.workOnQuality ? (
-                        <TextLink to={`${path}/${e.entityId}`}>{name}</TextLink>
+                        <TextLink to={`${path}/${e.entityId}`}>
+                          {typeof e.details.lotNumber === 'string' && e.entityType === 'lot'
+                            ? `${name} ${e.details.lotNumber}`
+                            : name}
+                        </TextLink>
                       ) : null
                     },
                   },

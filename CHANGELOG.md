@@ -2,6 +2,26 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- A new look, the face of a measuring instrument: measured values are large figures, and one ruler for each characteristic shows all samples between their limits, with the zones outside hatched. Before, each value had a gauge of its own.
+- The sections are in a line at the top of the page instead of a bar at the side. On a phone they stay at the bottom.
+- The bar of an inspection shows each value as a line, and those outside the limits in red.
+- The typeface is Saira.
+- Nothing is chosen beforehand in a form: the product of a new lot, the severity of a defect and the decision about parts have to be chosen. All that is missing is named at once.
+- A released lot shows the defects that were approved for use as is, and so does the panel in which it is released.
+- A lot with an unfinished inspection offers to continue it. On a phone its next step stands at the top.
+- Measured values keep as many decimals as their limits, so 20.00 no longer becomes 20.
+
+### Fixed
+
+- Saving a value that cannot be read, such as "19.9920.00", removed the value that was saved before. Now the saved value stays, and the page says what was not saved.
+- The Enter key selects the value of the next field, so typing replaces it.
+- On a phone or with a large zoom, the bar of an inspection no longer covers the field in use, and messages no longer cover the buttons.
+- A long word in a history no longer runs over the edge.
+
 ## [1.1.0] - 2026-12-31
 
 A new look and a report by month. The database stays as it is.

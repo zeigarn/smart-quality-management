@@ -71,7 +71,7 @@ function PlanPanel({ plan }: { plan: Plan }) {
   const params = { path: { id: plan.id } }
   return (
     <Panel title={`Revision ${plan.revision}`} side={<PlanTag status={plan.status} />}>
-      {plan.releasedAt && <p className="mb-5 text-muted">Released {formatTime(plan.releasedAt)}</p>}
+      {plan.releasedAt && <p className="mb-2 pt-3.5 text-muted">Released {formatTime(plan.releasedAt)}</p>}
       {draft && can.decide && editing ? (
         <Opened record={plan}>{(opened) => <PlanEditor plan={opened} onDone={() => setEditing(false)} />}</Opened>
       ) : (
@@ -174,7 +174,7 @@ function PlanEditor({ plan, onDone }: { plan: Plan; onDone: () => void }) {
       {lines.map((line, i) => {
         const name = (field: string) => `characteristics[${i}].${field}`
         return (
-          <fieldset key={line.key} className="rounded-2xl bg-ground p-4">
+          <fieldset key={line.key} className="rounded-2xl bg-paper p-4 shadow-surface">
             <legend className="float-left mb-3 w-full font-semibold">Characteristic {i + 1}</legend>
             <div className="clear-both grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="sm:col-span-2">

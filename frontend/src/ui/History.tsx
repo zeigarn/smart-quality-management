@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, everything } from '../api/client'
-import { formatTime } from '../format'
+import { formatDate, formatTime } from '../format'
 import { auditActions, dispositions, roles, severities } from '../labels'
 import { useCan } from '../session'
 import { Loaded, Panel } from './layout'
@@ -22,7 +22,10 @@ const label = (name: string) =>
     .replace(/([A-Z])/g, ' $1')
     .toLowerCase()
     .replace(/^./, (first) => first.toUpperCase())
-const word = (value: unknown) => words[String(value)] ?? String(value)
+function word(value: unknown) {
+  const text = String(value)
+  return words[text] ?? (/^\d{4}-\d\d-\d\d$/.test(text) ? formatDate(text) : text)
+}
 
 /**
  * What people wrote or decided. Identifiers are left out, because they tell a reader nothing. Of a changed record only
@@ -58,14 +61,11 @@ export function History({ entityId, shown }: { entityId: string; shown?: (string
     <Panel title="History" plain>
       <Loaded query={events}>
         {(items) => (
-          <ol className="grid gap-5 border-l border-line pl-5">
+          <ol className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-5 border-l-2 border-ink pl-5">
             {items.map((event) => (
               <li key={event.id} className="relative">
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 -left-5 size-2 -translate-x-1/2 rounded-full bg-field ring-4 ring-ground"
-                />
-                <p>
+                <span aria-hidden="true" className="absolute top-3 -left-5 h-0.5 w-3 bg-ink" />
+                <p className="break-words">
                   <span className="font-semibold">{auditActions[event.action] ?? event.action}</span> by{' '}
                   {event.actorName}
                 </p>

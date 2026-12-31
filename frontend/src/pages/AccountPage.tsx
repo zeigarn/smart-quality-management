@@ -9,7 +9,7 @@ export function AccountPage() {
   return (
     <div className="max-w-xl">
       <PageTitle title="Password" above={me.email} />
-      <Panel>
+      <Panel face>
         <PasswordForm
           key={saved}
           submit="Change password"

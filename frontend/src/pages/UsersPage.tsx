@@ -47,7 +47,7 @@ export function UsersPage() {
               const body = {
                 email: values.text('email'),
                 fullName: values.text('fullName'),
-                role: values.text('role') as Role,
+                role: values.choice('role') as Role,
               }
               await show(await data(api.POST('/api/users', { body })))
             }}
@@ -122,7 +122,7 @@ function EditUser({
         onSubmit={async (values) => {
           const body = {
             fullName: values.text('fullName'),
-            role: values.text('role') as Role,
+            role: values.choice('role') as Role,
             active: values.checked('active'),
             version: user.version,
           }

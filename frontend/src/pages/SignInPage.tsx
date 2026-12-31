@@ -3,17 +3,23 @@ import type { ReactNode } from 'react'
 import { api, data } from '../api/client'
 import { signOut, switchPerson, type Me } from '../session'
 import { Button, ErrorMessage, Form, Input, useSubmit } from '../ui/form'
-import { SignGauge } from '../ui/gauge'
+import { SignRuler } from '../ui/gauge'
+import { Sign } from '../ui/icons'
 import { PageTitle } from '../ui/layout'
 import { Sheet } from '../ui/sheet'
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto grid min-h-dvh max-w-sm content-center px-5 py-10">
-      <SignGauge />
-      <p className="mt-3 mb-10 text-center font-semibold">Smart Quality Management</p>
-      {children}
-    </main>
+    <div className="grid min-h-dvh grid-rows-[1fr_auto]">
+      <main className="mx-auto w-full max-w-sm self-center px-5 py-10">
+        <p className="mb-9 flex items-center gap-2.5 text-lg font-semibold">
+          <Sign className="size-8" />
+          Smart Quality Management
+        </p>
+        {children}
+      </main>
+      <SignRuler />
+    </div>
   )
 }
 

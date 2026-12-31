@@ -76,7 +76,7 @@ function RootCause({ a }: { a: Action }) {
       }
     >
       {a.rootCause ? (
-        <p className="max-w-prose break-words whitespace-pre-line">{a.rootCause}</p>
+        <p className="max-w-prose pt-3.5 break-words whitespace-pre-line">{a.rootCause}</p>
       ) : (
         <Empty>The cause is not known yet.</Empty>
       )}
@@ -165,7 +165,7 @@ function Tasks({ a }: { a: Action }) {
       {a.tasks.length === 0 ? (
         <Empty>No tasks yet. The work starts when the cause and a first task are recorded.</Empty>
       ) : (
-        <ul className="-my-4 divide-y divide-line">
+        <ul className="-mb-4 divide-y divide-line">
           {a.tasks.map((task) => (
             <Task key={task.id} task={task} />
           ))}
@@ -184,8 +184,8 @@ function Task({ task }: { task: Schemas['TaskView'] }) {
     <li className="flex items-start gap-3.5 py-4">
       <span
         aria-hidden="true"
-        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${
-          task.completedAt ? 'bg-go text-paper' : 'border-2 border-field'
+        className={`grid w-5 shrink-0 place-items-center ${
+          task.completedAt ? 'mt-0.5 h-5 bg-ink text-ground' : 'mt-3 h-0.5 bg-ink'
         }`}
       >
         {task.completedAt && <Icon name="check" className="size-3.5" />}
@@ -246,7 +246,7 @@ function Verification({ a }: { a: Action }) {
   const [effective, setEffective] = useState(true)
   const waiting = a.status === 'VERIFICATION'
   return (
-    <Panel title="Verification">
+    <Panel title="Verification" face>
       {a.verificationNote && (
         <div className="mb-3">
           <p className="font-medium">{a.status === 'CLOSED' ? 'Effective' : 'The last verification: not effective'}</p>
@@ -314,7 +314,10 @@ function Linked({ actionId }: { actionId: string }) {
       <Loaded query={linked}>
         {(items) =>
           items.length === 0 ? (
-            <Empty>None. Link one from its own page.</Empty>
+            <Empty>
+              None. Choose one of the <TextLink to="/nonconformities">nonconformities</TextLink> and link it on its
+              page.
+            </Empty>
           ) : (
             <DataTable
               caption="Linked nonconformities"

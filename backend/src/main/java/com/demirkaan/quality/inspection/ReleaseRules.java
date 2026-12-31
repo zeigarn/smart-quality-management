@@ -29,7 +29,10 @@ final class ReleaseRules {
         }
         boolean usedAsIs = findings.inspectionsUsedAsIs().contains(last.id());
         if (last.result() == InspectionResult.REJECTED && !usedAsIs) {
-            reasons.add("The last inspection rejected the lot. Inspect it again after the nonconformity is closed.");
+            reasons.add(
+                    findings.anyOpen()
+                            ? "The last inspection rejected the lot. Unless the parts are used as they are, it has to be inspected again."
+                            : "The last inspection rejected the lot. Inspect it again.");
         }
         Instant rework = findings.lastReworkAt();
         if (rework != null && !last.startedAt().isAfter(rework)) {

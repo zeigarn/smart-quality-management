@@ -19,10 +19,10 @@ export function Notices({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-label="Notice"
-        className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--dock)+1.25rem)] z-30 flex justify-center"
+        className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-30 flex justify-center"
       >
         {notice && (
-          <p className="flex items-center gap-2 rounded-full bg-ink py-2.5 pr-5 pl-4 font-medium text-ground shadow-sheet">
+          <p className="flex items-center gap-2 rounded-xl bg-ink py-2.5 pr-5 pl-4 font-medium text-ground shadow-sheet">
             <Icon name="check" className="size-4.5" />
             {notice.text}
           </p>

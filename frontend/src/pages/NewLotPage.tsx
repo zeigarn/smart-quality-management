@@ -12,7 +12,7 @@ export function NewLotPage() {
   return (
     <div className="max-w-xl">
       <PageTitle title="New lot" above={<BackLink to="/lots">Lots</BackLink>} />
-      <Panel>
+      <Panel face>
         <Loaded query={products}>
           {(items) => (
             <Form

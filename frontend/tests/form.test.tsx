@@ -101,7 +101,7 @@ it('finds an empty list and a doubtful number before the server is asked', async
     </Form>,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  await vi.waitFor(() => expect(screen.getByLabelText('Type')).toHaveAccessibleDescription(/nothing to choose/))
+  await vi.waitFor(() => expect(screen.getByLabelText('Type')).toHaveAccessibleDescription(/Choose one from the list/))
 
   cleanup()
   show(

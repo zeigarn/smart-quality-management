@@ -7,7 +7,7 @@ import { useCan } from '../session'
 import { buttonClass } from '../ui/form'
 import { Icon } from '../ui/icons'
 import { Empty, Loaded, PageTitle, Panel, TextLink } from '../ui/layout'
-import { tones, type Tone } from '../ui/tag'
+import { Shape, tones, type Tone } from '../ui/tag'
 
 const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -20,8 +20,8 @@ export function HomePage() {
           New lot
         </Link>
       </PageTitle>
-      <div className="grid items-start gap-9 lg:grid-cols-[3fr_2fr] lg:gap-x-10">
-        <div className="grid min-w-0 gap-9">
+      <div className="grid items-start gap-10 lg:grid-cols-[3fr_2fr] lg:gap-x-16">
+        <div className="grid min-w-0 gap-10">
           {can.decide && <Attention />}
           <MyTasks />
         </div>
@@ -112,7 +112,7 @@ function Attention() {
           const waiting = matters.filter(({ count }) => count > 0)
           if (waiting.length === 0) return <Empty>Nothing waits for you. Every decision is made and carried out.</Empty>
           return (
-            <ul className="-mx-5 -my-5 divide-y divide-line sm:-mx-6 sm:-my-6">
+            <ul className="-mx-3 divide-y divide-line">
               {waiting.map((matter) => (
                 <Row key={matter.to} matter={matter} />
               ))}
@@ -132,15 +132,16 @@ function Row({ matter: { count, one, many, to, tone, names } }: { matter: Matter
   })
   return (
     <li>
-      <Link to={to} className="flex min-h-19 items-center gap-4 px-5 py-3 transition-colors hover:bg-ground/70 sm:px-6">
-        <span
-          className={`grid h-11 min-w-11 place-items-center rounded-xl px-2 text-xl font-semibold tabular-nums ${tones[tone]}`}
-        >
-          {count}
-        </span>
+      <Link to={to} className="flex min-h-24 items-center gap-5 px-3 py-4 transition-colors hover:bg-paper">
+        <span className={`reading min-w-14 text-[4rem] ${tone === 'stop' ? 'text-stop' : ''}`}>{count}</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-base font-medium">{count === 1 ? one : many}</span>
-          {known.data && <span className="block text-sm break-words text-muted">{firstOf(known.data, count)}</span>}
+          <span className="flex items-baseline gap-2.5 text-xl leading-snug font-medium">
+            <span className={tones[tone]}>
+              <Shape tone={tone} />
+            </span>
+            {count === 1 ? one : many}
+          </span>
+          {known.data && <span className="mt-0.5 block break-words text-muted">{firstOf(known.data, count)}</span>}
         </span>
         <Icon name="next" className="size-4.5 text-muted" />
       </Link>
@@ -164,7 +165,7 @@ function MyTasks() {
           items.length === 0 ? (
             <Empty>You have no open tasks.</Empty>
           ) : (
-            <ul className="grid gap-4">
+            <ul className="grid gap-4 py-4">
               {items.map((task) => (
                 <li key={task.id}>
                   <TextLink to={`/corrective-actions/${task.actionId}`}>{task.description}</TextLink>
@@ -196,13 +197,13 @@ function Waiting() {
           page.items.length === 0 ? (
             <Empty>Every lot is released, rejected or on hold.</Empty>
           ) : (
-            <ul className="-mx-5 -my-5 divide-y divide-line sm:-mx-6 sm:-my-6">
+            <ul className="-mx-3 divide-y divide-line">
               {page.items.slice(0, 8).map((lot) => (
                 <li
                   key={lot.id}
-                  className="relative grid min-h-19 grid-cols-[1fr_auto] content-center gap-x-4 px-5 py-3 transition-colors hover:bg-ground/70 sm:px-6"
+                  className="relative grid min-h-20 grid-cols-[1fr_auto] content-center gap-x-4 px-3 py-3 transition-colors hover:bg-paper"
                 >
-                  <span className="text-base">
+                  <span className="text-lg">
                     <TextLink row to={`/lots/${lot.id}`}>
                       {lot.lotNumber}
                     </TextLink>

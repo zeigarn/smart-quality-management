@@ -20,7 +20,7 @@ import { FirstPasswordPage, SignInAgain, SignInPage } from './pages/SignInPage'
 import { UsersPage } from './pages/UsersPage'
 import { MeProvider, signOut, useCan, useMe, useMeQuery, type Me } from './session'
 import { ErrorMessage, useSubmit } from './ui/form'
-import { Icon, type IconName } from './ui/icons'
+import { Icon, Sign, type IconName } from './ui/icons'
 import { Empty, Loaded, PageTitle, TextLink } from './ui/layout'
 import { Notices } from './ui/notice'
 import { Sheet } from './ui/sheet'
@@ -88,84 +88,83 @@ function Shell() {
   }, [pathname])
 
   return (
-    <div className="min-h-dvh pb-(--dock) lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className="min-h-dvh overflow-x-clip pb-(--dock)">
       <a
         href="#main"
         className="sr-only z-20 rounded-xl bg-raised p-3 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Skip to the content
       </a>
-      <Sidebar />
+      <TopBar />
       <main
         id="main"
         ref={main}
         tabIndex={-1}
-        className="min-w-0 px-4 pt-7 pb-10 outline-none sm:px-8 lg:px-10 lg:pt-11"
+        className="mx-auto min-w-0 max-w-[88rem] px-4 pt-7 pb-10 outline-none sm:px-8 lg:px-12 lg:pt-9"
       >
-        <div className="mx-auto max-w-5xl">
-          <Routes>
-            {can.workOnQuality && (
-              <>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/lots" element={<LotsPage />} />
-                <Route path="/lots/new" element={<NewLotPage />} />
-                <Route path="/lots/:id" element={<LotPage />} />
-                <Route path="/inspections/:id" element={<InspectionPage />} />
-                <Route path="/nonconformities" element={<NonconformitiesPage />} />
-                <Route path="/nonconformities/:id" element={<NonconformityPage />} />
-                <Route path="/corrective-actions" element={<ActionsPage />} />
-                <Route path="/corrective-actions/:id" element={<ActionPage />} />
-                <Route path="/products" element={<ProductsPage />} />
-                <Route path="/products/:id" element={<ProductPage />} />
-              </>
-            )}
-            {can.decide && <Route path="/defect-types" element={<DefectTypesPage />} />}
-            {can.decide && <Route path="/reports" element={<ReportsPage />} />}
-            {can.manageUsers && <Route path="/users" element={<UsersPage />} />}
-            {can.manageUsers && <Route path="/" element={<UsersPage />} />}
-            {can.readAudit && <Route path="/audit-log" element={<AuditPage />} />}
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </div>
+        <Routes>
+          {can.workOnQuality && (
+            <>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/lots" element={<LotsPage />} />
+              <Route path="/lots/new" element={<NewLotPage />} />
+              <Route path="/lots/:id" element={<LotPage />} />
+              <Route path="/inspections/:id" element={<InspectionPage />} />
+              <Route path="/nonconformities" element={<NonconformitiesPage />} />
+              <Route path="/nonconformities/:id" element={<NonconformityPage />} />
+              <Route path="/corrective-actions" element={<ActionsPage />} />
+              <Route path="/corrective-actions/:id" element={<ActionPage />} />
+              <Route path="/products" element={<ProductsPage />} />
+              <Route path="/products/:id" element={<ProductPage />} />
+            </>
+          )}
+          {can.decide && <Route path="/defect-types" element={<DefectTypesPage />} />}
+          {can.decide && <Route path="/reports" element={<ReportsPage />} />}
+          {can.manageUsers && <Route path="/users" element={<UsersPage />} />}
+          {can.manageUsers && <Route path="/" element={<UsersPage />} />}
+          {can.readAudit && <Route path="/audit-log" element={<AuditPage />} />}
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </main>
       <Dock />
     </div>
   )
 }
 
-function Sidebar() {
+/** The sections stand in one line with the name. Those with more sections than fit there get a second line. */
+function TopBar() {
   const sections = useSections()
   const isHere = useIsHere()
   return (
-    <header className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-paper px-4 py-6 lg:flex">
-      <p className="mb-7 flex items-center gap-3 px-2.5 leading-tight font-semibold">
-        <img src="/favicon.svg" alt="" className="size-9" />
-        <span>
-          Smart Quality
-          <br />
-          Management
-        </span>
+    <header className="mx-auto hidden max-w-[88rem] flex-wrap items-center gap-x-9 px-12 pt-3 lg:flex">
+      <p className="flex min-h-12 items-center gap-2.5 text-lg font-semibold">
+        <Sign className="size-8" />
+        Smart Quality Management
       </p>
-      <nav aria-label="Main" className="-mx-1 flex-1 overflow-y-auto px-1">
-        <ul className="grid gap-0.5">
-          {sections.map(([path, name, icon]) => (
+      <nav
+        aria-label="Main"
+        className={sections.length > 5 ? 'order-last w-full' : 'max-[88rem]:order-last max-[88rem]:w-full'}
+      >
+        <ul className="flex flex-wrap gap-x-7">
+          {sections.map(([path, name]) => (
             <li key={path}>
               <Link
                 to={path}
                 aria-current={isHere(path) ? 'page' : undefined}
-                className={`flex min-h-10 items-center gap-3 rounded-xl px-3 font-medium transition-colors ${
-                  isHere(path) ? 'bg-wash text-accent-strong' : 'text-ink hover:bg-ground'
+                className={`flex min-h-12 items-center border-b-3 transition-colors ${
+                  isHere(path) ? 'border-ink' : 'border-transparent text-muted hover:text-ink'
                 }`}
               >
-                <Icon name={icon} className={`size-5 ${isHere(path) ? '' : 'text-muted'}`} />
                 {name}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
-      <Person />
+      <div className="ml-auto">
+        <Person />
+      </div>
     </header>
   )
 }
@@ -174,19 +173,22 @@ function Person() {
   const me = useMe()
   const { error, pending, run } = useSubmit()
   return (
-    <div className="mt-4 px-3">
-      <p className="font-semibold break-words">{me.fullName}</p>
-      <p className="text-sm text-muted">{roles[me.role]}</p>
-      <div className="mt-1.5 flex items-center gap-5">
-        <TextLink to="/account">Password</TextLink>
-        <button
-          type="button"
-          disabled={pending}
-          className="min-h-9 font-medium text-accent underline decoration-accent/30 underline-offset-3 hover:decoration-current"
-          onClick={() => void run(signOut)}
-        >
-          Sign out
-        </button>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-5">
+        <p className="min-w-0 break-words">
+          <span className="font-semibold">{me.fullName}</span> <span className="text-muted">{roles[me.role]}</span>
+        </p>
+        <span className="flex items-center gap-5">
+          <TextLink to="/account">Password</TextLink>
+          <button
+            type="button"
+            disabled={pending}
+            className="min-h-11 font-medium underline decoration-field underline-offset-4 hover:decoration-current"
+            onClick={() => void run(signOut)}
+          >
+            Sign out
+          </button>
+        </span>
       </div>
       <ErrorMessage error={error} />
     </div>
@@ -204,9 +206,9 @@ function Dock() {
   const rest = sections.slice(3)
   const inRest = pathname === '/account' || rest.some(([path]) => isHere(path))
   const item = (here: boolean) =>
-    `flex h-15 flex-col items-center justify-center gap-0.5 text-xs font-medium ${here ? 'text-accent' : 'text-muted'}`
+    `flex h-15 flex-col items-center justify-center gap-0.5 border-t-3 text-xs font-medium ${here ? 'border-ink text-ink' : 'border-transparent text-muted'}`
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
       <nav aria-label="Main" className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col px-1">
         {direct.map(([path, name, icon]) => (
           <Link key={path} to={path} aria-current={isHere(path) ? 'page' : undefined} className={item(isHere(path))}>

@@ -16,11 +16,14 @@ import { Icon } from './icons'
 import { useNotify } from './notice'
 
 const base =
-  'relative inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4.5 font-semibold whitespace-nowrap transition-[background-color,transform] active:scale-[0.98] disabled:opacity-45 disabled:active:scale-100'
+  'relative inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5.5 font-semibold whitespace-nowrap transition-[background-color,opacity] active:opacity-70 disabled:opacity-45'
 const looks = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
-  secondary: 'bg-wash text-accent-strong hover:brightness-[0.97] dark:hover:brightness-125',
-  danger: 'bg-stop-wash text-stop hover:brightness-[0.97] dark:hover:brightness-125',
+  primary: 'bg-accent text-on-accent hover:opacity-85',
+  secondary: 'shadow-[inset_0_0_0_1.5px_currentColor] hover:bg-paper',
+  /** On the dark bar of an inspection. */
+  bar: 'bg-on-bar text-bar hover:opacity-85',
+  barSecondary: 'shadow-[inset_0_0_0_1.5px_currentColor] hover:bg-on-bar/10',
+  danger: 'text-stop shadow-[inset_0_0_0_1.5px_currentColor] hover:bg-stop-wash',
 }
 
 export function buttonClass(look: keyof typeof looks = 'primary') {
@@ -44,7 +47,7 @@ function useFieldError(name: string) {
 }
 
 const control =
-  'w-full min-h-11 rounded-xl border border-field px-3.5 py-2 transition-colors hover:border-ink aria-invalid:border-stop aria-invalid:ring-1 aria-invalid:ring-stop placeholder:text-muted'
+  'w-full min-h-12 rounded-xl border border-field px-3.5 py-2 transition-colors hover:border-ink aria-invalid:border-stop aria-invalid:ring-1 aria-invalid:ring-stop placeholder:text-muted'
 
 interface FieldProps {
   label: string
@@ -98,7 +101,9 @@ export function TextArea({ label, hint, name, ...props }: FieldProps & Component
   return <Field label={label} name={name} hint={hint} render={(p) => <textarea rows={4} {...p} {...props} />} />
 }
 
+/** Without a `defaultValue`, nothing is chosen. A record should not say what nobody has decided. */
 export function Select({ label, hint, name, children, ...props }: FieldProps & ComponentProps<'select'>) {
+  const open = props.defaultValue === undefined && props.value === undefined
   return (
     <Field
       label={label}
@@ -106,7 +111,17 @@ export function Select({ label, hint, name, children, ...props }: FieldProps & C
       hint={hint}
       render={(p) => (
         <div className="relative">
-          <select {...p} {...props} className={`${p.className} appearance-none truncate pr-10`}>
+          <select
+            {...p}
+            {...props}
+            defaultValue={open ? '' : props.defaultValue}
+            className={`${p.className} appearance-none truncate pr-10`}
+          >
+            {open && (
+              <option value="" disabled hidden>
+                Choose
+              </option>
+            )}
             {children}
           </select>
           <Icon name="down" className="pointer-events-none absolute top-3.5 right-3 size-4 text-muted" />
@@ -126,8 +141,10 @@ export function options(labels: Record<string, string>) {
 
 /** A mistake that the page can see itself. It is shown like the same mistake found by the server. */
 export function mistake(field: string, message: string) {
-  return new ApiError(400, 'invalid', 'Some fields need to be corrected.', [{ field, message }])
+  return corrections([{ field, message }])
 }
+
+const corrections = (fields: FieldError[]) => new ApiError(400, 'invalid', 'Some fields need to be corrected.', fields)
 
 /** The values of a form by name. */
 export class Values {
@@ -142,11 +159,9 @@ export class Values {
     return typeof value === 'string' ? value : ''
   }
 
-  /** The id of something from a list. */
+  /** Something from a list. */
   choice(name: string) {
-    const value = this.text(name)
-    if (!value) throw mistake(name, 'There is nothing to choose here yet.')
-    return value
+    return this.text(name) || this.missing(name, 'Choose one from the list.')
   }
 
   /**
@@ -156,14 +171,21 @@ export class Values {
   number(name: string) {
     const text = this.text(name).trim()
     if (/^\d{1,9}$/.test(text)) return Number(text)
-    this.mistakes.push({ field: name, message: 'Enter a whole number, such as 250.' })
+    this.mistakes.push({
+      field: name,
+      message: /^\d+$/.test(text) ? 'This number is too large.' : 'Enter a whole number, such as 250.',
+    })
     return 0
   }
 
   date(name: string) {
-    const value = this.text(name)
-    if (!value) throw mistake(name, 'Enter a day.')
-    return value
+    return this.text(name) || this.missing(name, 'Enter a day.')
+  }
+
+  /** Becomes null, which the server never accepts here, so it still names all other mistakes (see `number`). */
+  private missing(field: string, message: string) {
+    this.mistakes.push({ field, message })
+    return null as unknown as string
   }
 
   checked(name: string) {
@@ -251,9 +273,10 @@ export function Form({ onSubmit, submit, done, look, children, onCancel, cancel 
     try {
       await onSubmit(values)
     } catch (e) {
-      if (!(e instanceof ApiError) || values.mistakes.length === 0) throw e
-      throw new ApiError(e.status, e.code, e.message, [...values.mistakes, ...e.fields])
+      if (!(e instanceof ApiError) || values.mistakes.length === 0 || e.code === 'signed-out') throw e
+      throw corrections([...values.mistakes, ...e.fields])
     }
+    if (values.mistakes.length > 0) throw corrections(values.mistakes)
   }
 
   async function handle(event: FormEvent<HTMLFormElement>) {

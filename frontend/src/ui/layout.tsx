@@ -11,7 +11,7 @@ export function PageTitle({ title, above, children }: { title: string; above?: R
     document.title = `${title} | Smart Quality Management`
   }, [title])
   return (
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mb-9">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mb-8">
       <div className="min-w-0">
         {above && <div className="mb-1.5 text-muted">{above}</div>}
         <h1 className="break-words">{title}</h1>
@@ -23,34 +23,45 @@ export function PageTitle({ title, above, children }: { title: string; above?: R
 
 /** The way back to the list or record that a page belongs to. */
 export const BackLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="-ml-1.5 inline-flex min-h-8 items-center gap-0.5 font-medium text-accent hover:underline">
+  <Link to={to} className="-ml-1.5 inline-flex min-h-8 items-center gap-0.5 hover:underline">
     <Icon name="back" />
     {children}
   </Link>
 )
 
-/** A part of a page: the heading lies on the page, and only the content on a surface. */
+/**
+ * A part of a page. Lists lie open on the case, under a line of ink. A face plate is for what somebody operates:
+ * measuring, deciding.
+ */
 export function Panel({
   title,
   side,
   plain,
+  face,
   children,
 }: {
   title?: string
   side?: ReactNode
-  /** Without a surface, for what is only read once. */
+  /** Without the line, for what brings its own or is only read once. */
   plain?: boolean
+  face?: boolean
   children: ReactNode
 }) {
   return (
     <section className="min-w-0">
       {(title || side) && (
-        <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="mb-2.5 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {title && <h2>{title}</h2>}
           {side}
         </div>
       )}
-      <div className={plain ? '' : 'rounded-2xl bg-paper p-5 shadow-surface sm:p-6'}>{children}</div>
+      <div
+        className={
+          face ? 'rounded-2xl bg-paper p-5 shadow-surface sm:p-7' : plain ? '' : '-mx-3 border-t-2 border-ink px-3'
+        }
+      >
+        {children}
+      </div>
     </section>
   )
 }
@@ -91,8 +102,8 @@ export const TextLink = ({ to, row, children }: { to: string; row?: boolean; chi
     to={to}
     className={
       row
-        ? 'font-semibold text-accent after:absolute after:inset-0 hover:underline'
-        : 'relative z-1 font-medium text-accent underline decoration-accent/30 underline-offset-3 hover:decoration-current'
+        ? 'font-semibold decoration-2 underline-offset-4 after:absolute after:inset-0 hover:underline'
+        : 'relative z-1 font-medium underline decoration-field underline-offset-4 hover:decoration-current'
     }
   >
     {children}
@@ -112,14 +123,14 @@ export function Loaded<T>({ query, children }: { query: UseQueryResult<T, Error>
       </div>
     )
   return (
-    <p role="status" className="py-6 text-muted">
+    <p role="status" className="py-5 text-muted">
       Loading…
     </p>
   )
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-muted">{children}</p>
+  return <p className="py-3 text-muted">{children}</p>
 }
 
 interface Column<T> {
@@ -148,18 +159,14 @@ export function DataTable<T>({
   const [first, ...others] = columns.filter((c) => !c.action)
   const actions = columns.filter((c) => c.action)
   return (
-    <div className="-mx-5 first:-mt-3 last:-mb-3 sm:-mx-6 sm:first:-mt-4 sm:last:-mb-4">
+    <div className="-mx-3">
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left">
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr>
               {columns.map((c) => (
-                <th
-                  key={c.name}
-                  scope="col"
-                  className={`px-3 py-2.5 text-sm font-medium text-muted first:pl-6 last:pr-6 ${align(c)}`}
-                >
+                <th key={c.name} scope="col" className={`px-3 py-2.5 text-sm font-normal text-muted ${align(c)}`}>
                   {c.action ? <span className="sr-only">{c.name}</span> : c.name}
                 </th>
               ))}
@@ -167,9 +174,9 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={rowKey(row)} className="relative border-t border-line transition-colors hover:bg-ground/70">
+              <tr key={rowKey(row)} className="relative border-t border-line transition-colors hover:bg-paper">
                 {columns.map((c) => (
-                  <td key={c.name} className={`px-3 py-3 align-baseline first:pl-6 last:pr-6 ${align(c)}`}>
+                  <td key={c.name} className={`px-3 py-3.5 align-baseline ${align(c)}`}>
                     {c.cell(row)}
                   </td>
                 ))}
@@ -180,7 +187,7 @@ export function DataTable<T>({
       </div>
       <ul className="divide-y divide-line md:hidden" aria-label={caption}>
         {rows.map((row) => (
-          <li key={rowKey(row)} className="relative px-5 py-3.5 active:bg-ground">
+          <li key={rowKey(row)} className="relative px-3 py-3.5 active:bg-paper">
             <div className="mb-1 text-base font-semibold">{first?.cell(row)}</div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {others.map((c) => {
@@ -270,7 +277,7 @@ export function Search({ filters, placeholder }: { filters: Filters; placeholder
         Search
       </label>
       <div className="relative">
-        <Icon name="search" className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted" />
+        <Icon name="search" className="pointer-events-none absolute top-3.5 left-3.5 size-5 text-muted" />
         <input
           key={filters.round}
           id={id}
@@ -278,7 +285,7 @@ export function Search({ filters, placeholder }: { filters: Filters; placeholder
           placeholder={placeholder}
           defaultValue={filters.get('q')}
           onChange={(e) => filters.set('q', e.target.value)}
-          className="min-h-11 w-full rounded-xl border border-field py-2 pr-3 pl-10.5 transition-colors placeholder:text-muted hover:border-ink"
+          className="min-h-12 w-full rounded-xl border border-field py-2 pr-3 pl-10.5 transition-colors placeholder:text-muted hover:border-ink"
         />
       </div>
     </div>
@@ -295,8 +302,8 @@ export function StatusFilter({ filters, labels }: { filters: Filters; labels: Re
         {Object.entries({ '': 'All', ...labels }).map(([status, label]) => (
           <label
             key={status}
-            className={`relative inline-flex min-h-9 shrink-0 items-center rounded-xl px-3.5 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
-              value === status ? 'bg-ink text-ground' : 'bg-paper shadow-surface hover:bg-wash'
+            className={`relative inline-flex min-h-11 shrink-0 items-center rounded-xl px-3.5 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
+              value === status ? 'bg-ink text-ground' : 'shadow-[inset_0_0_0_1px_var(--color-field)] hover:bg-paper'
             }`}
           >
             <input
@@ -328,10 +335,7 @@ export function Pages({
   const last = Math.max(0, Math.ceil(total / size) - 1)
   if (total === 0 && page === 0) return null
   return (
-    <nav
-      aria-label="Pages"
-      className="-mx-5 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 pt-4 sm:-mx-6 sm:px-6"
-    >
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       <p className="text-muted tabular-nums">
         {page > last
           ? `Nothing is left on this page. ${total} in all`

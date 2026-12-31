@@ -14,7 +14,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/saira": "^6.0.2",
     "@tanstack/react-query": "^5.109.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

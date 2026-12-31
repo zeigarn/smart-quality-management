@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   actionStatuses,
   inspectionStates,
@@ -14,23 +15,39 @@ import {
 
 export type Tone = 'plain' | 'wait' | 'go' | 'stop' | 'ended'
 
+/** A sign in ink, or in colour where somebody has to act. */
 export const tones: Record<Tone, string> = {
-  plain: 'bg-wash text-accent-strong',
-  wait: 'bg-hold-wash text-hold',
-  go: 'bg-go-wash text-go',
-  stop: 'bg-stop-wash text-stop',
-  ended: 'bg-ground text-muted',
+  plain: 'text-ink',
+  wait: 'text-hold',
+  go: 'text-go',
+  stop: 'text-stop',
+  ended: 'text-muted',
 }
 
-/** The words carry the meaning, the colour repeats it. */
+/** Every tone has its own shape, so nobody needs the colour. */
+const shapes: Record<Tone, ReactNode> = {
+  plain: <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.5" />,
+  wait: <path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z" />,
+  go: <path d="m1.4 8.6 2-2 3.1 3.1 6.1-6.9 2.1 1.9-8.1 9.2z" />,
+  stop: <path d="M8 1.2 15.5 14.6H.5z" />,
+  ended: <path d="M2 6.7h12v2.6H2z" />,
+}
+
+export const Shape = ({ tone, className = 'size-3.5' }: { tone: Tone; className?: string }) => (
+  <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className={`shrink-0 ${className}`}>
+    {shapes[tone]}
+  </svg>
+)
+
+/** The words carry the meaning, the sign repeats it. */
 function Tag({ tone, large, children }: { tone: Tone; large?: boolean; children: string }) {
   return (
     <span
       className={`inline-flex items-center font-semibold whitespace-nowrap ${tones[tone]} ${
-        large ? 'gap-2.5 rounded-xl px-3.5 py-2 text-base' : 'gap-1.5 rounded-lg px-2 py-0.5 text-sm'
+        large ? 'min-h-11 gap-2.5 text-xl' : 'gap-2'
       }`}
     >
-      <span aria-hidden="true" className={`rounded-full bg-current ${large ? 'size-2' : 'size-1.5'}`} />
+      <Shape tone={tone} className={large ? 'size-5' : undefined} />
       {children}
     </span>
   )

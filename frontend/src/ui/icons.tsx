@@ -42,3 +42,10 @@ export function Icon({ name, className = 'size-5' }: { name: IconName; className
     </svg>
   )
 }
+
+/** A Q for quality. Its tail is the needle of a dial gauge. */
+export const Sign = ({ className }: { className: string }) => (
+  <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="8" className={className}>
+    <path d="M47 41a22 22 0 1 0-6 6M33 33l25 25" />
+  </svg>
+)

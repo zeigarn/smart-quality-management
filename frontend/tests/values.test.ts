@@ -4,7 +4,7 @@ import { changes, merge } from '../src/pages/draft'
 import { firstOf } from '../src/pages/HomePage'
 import { judge } from '../src/pages/InspectionPage'
 import { withGaps } from '../src/pages/ReportsPage'
-import { isWithin, needlePosition } from '../src/ui/gauge'
+import { isWithin, placeOn, rulerOf } from '../src/ui/gauge'
 import { details } from '../src/ui/History'
 
 const shaft = { lowerLimit: 19.98, upperLimit: 20.02 }
@@ -59,26 +59,34 @@ describe('a value outside its limits', () => {
   })
 })
 
-describe('the needle of the gauge', () => {
+describe('the ruler', () => {
   it('has the tolerance in the middle half', () => {
-    expect(needlePosition(19.98, shaft)).toBeCloseTo(25)
-    expect(needlePosition(20, shaft)).toBeCloseTo(50)
-    expect(needlePosition(20.02, shaft)).toBeCloseTo(75)
+    expect(placeOn(rulerOf(shaft), 19.98)).toBeCloseTo(25)
+    expect(placeOn(rulerOf(shaft), 20)).toBeCloseTo(50)
+    expect(placeOn(rulerOf(shaft), 20.02)).toBeCloseTo(75)
   })
 
-  it('stays on the scale', () => {
-    expect(needlePosition(500, shaft)).toBe(97)
-    expect(needlePosition(-500, shaft)).toBe(3)
+  it('never lets a value leave the page', () => {
+    expect(placeOn(rulerOf(shaft), 500)).toBe(99)
+    expect(placeOn(rulerOf(shaft), -500)).toBe(1)
   })
 
-  it('is seen to be outside, however little it is', () => {
-    expect(needlePosition(20.0201, shaft)).toBeGreaterThan(80)
-    expect(needlePosition(19.9799, shaft)).toBeLessThan(20)
+  it('shows a value outside where it really is', () => {
+    expect(placeOn(rulerOf(shaft), 20.031)).toBeCloseTo(88.75)
   })
 
   it('works when both limits are the same', () => {
-    expect(needlePosition(5, { lowerLimit: 5, upperLimit: 5 })).toBe(50)
-    expect(needlePosition(6, { lowerLimit: 5, upperLimit: 5 })).toBeGreaterThan(75)
+    const exact = { lowerLimit: 5, upperLimit: 5 }
+    expect(placeOn(rulerOf(exact, [5]), 5)).toBeCloseTo(50)
+    expect(placeOn(rulerOf(exact, [6]), 6)).toBeGreaterThan(75)
+  })
+
+  it('has its only limit in the middle, and room for what was measured', () => {
+    const hardness = { lowerLimit: 58, upperLimit: null }
+    const ruler = rulerOf(hardness, [57.4, 61])
+    expect(placeOn(ruler, 58)).toBeCloseTo(50)
+    expect(placeOn(ruler, 57.4)).toBeLessThan(50)
+    expect(placeOn(ruler, 61)).toBeLessThan(90)
   })
 })
 

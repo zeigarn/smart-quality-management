@@ -68,12 +68,14 @@ export function NonconformityPage() {
 
 function Decision({ n }: { n: Nonconformity }) {
   return (
-    <Panel title="Decision">
+    <Panel title="Decision" face>
       <div className="grid gap-5">
         {n.disposition && (
           <>
             <div>
-              <p className="text-[1.75rem] leading-tight font-semibold tracking-tight">{dispositions[n.disposition]}</p>
+              <p className="text-[1.75rem] leading-tight font-medium [font-stretch:87%]">
+                {dispositions[n.disposition]}
+              </p>
               <p className="mt-2 max-w-prose text-base break-words whitespace-pre-line">{n.dispositionReason}</p>
             </div>
             <div className="text-muted">
@@ -120,7 +122,7 @@ function NextStep({ n }: { n: Nonconformity }) {
           done="Decision saved"
           onSubmit={async (values) => {
             const body = {
-              disposition: values.text('disposition') as Disposition,
+              disposition: values.choice('disposition') as Disposition,
               reason: values.text('reason'),
               version,
             }
@@ -250,7 +252,9 @@ function NextStep({ n }: { n: Nonconformity }) {
           hint={
             n.disposition === 'REWORK'
               ? 'Close this after the rework. Then the lot has to be inspected again.'
-              : undefined
+              : n.disposition === 'USE_AS_IS'
+                ? 'Such as where the use as is was written down. After this the lot can be released.'
+                : undefined
           }
         />
       </Form>

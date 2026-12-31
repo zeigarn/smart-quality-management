@@ -94,7 +94,10 @@ const PAGES: [string, Account, (page: Page) => Promise<void>][] = [
       await first('/lots?q=26-1210', /26-1210/)(page)
       await page.getByRole('button', { name: 'Report a defect' }).click()
       await page.getByRole('button', { name: 'Report defect' }).click()
-      await expect(page.getByLabel('Parts affected')).toBeFocused()
+      await expect(page.getByLabel('Defect type')).toBeFocused()
+      // All that is missing is named at once.
+      for (const field of ['Defect type', 'Severity', 'Parts affected', 'Description'])
+        await expect(page.getByLabel(field)).toHaveAttribute('aria-invalid', 'true')
     },
   ],
   ['no-match', 'engineer', go('/lots?q=nothing-like-this')],

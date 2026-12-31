@@ -44,7 +44,7 @@ export function Sheet({ title, onClose, isPrivate, children }: SheetProps) {
     >
       <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-7">
         <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 id={heading} className="text-xl">
+          <h2 id={heading} className="text-2xl">
             {title}
           </h2>
           {onClose && (
@@ -52,7 +52,7 @@ export function Sheet({ title, onClose, isPrivate, children }: SheetProps) {
               type="button"
               aria-label="Close"
               onClick={onClose}
-              className="-m-1.5 grid size-10 place-items-center rounded-full text-muted hover:bg-ground hover:text-ink"
+              className="-m-1.5 grid size-11 place-items-center rounded-xl text-muted hover:bg-wash hover:text-ink"
             >
               <Icon name="close" />
             </button>

@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, data, everything, type Schemas } from '../api/client'
 import { formatDate, formatTime } from '../format'
 import { ncNumber } from '../labels'
 import { useCan } from '../session'
-import { Button, ErrorMessage, Form, Input, TextArea, useSubmit } from '../ui/form'
+import { Button, buttonClass, ErrorMessage, Form, Input, TextArea, useSubmit } from '../ui/form'
 import { History } from '../ui/History'
 import { BackLink, DataTable, Empty, Facts, Loaded, PageTitle, Panel, Signed, TextLink } from '../ui/layout'
 import { readReport, ReportFields } from '../ui/ReportFields'
@@ -27,26 +27,30 @@ export function LotPage() {
 function Content({ lot }: { lot: Lot }) {
   const [reporting, setReporting] = useState(false)
   const refresh = useRefresh()
+  const exceptions = useExceptions(lot.id)
   return (
     <>
       <PageTitle title={`Lot ${lot.lotNumber}`} above={<BackLink to="/lots">Lots</BackLink>}>
         <LotTag status={lot.status} large />
       </PageTitle>
-      <div className="grid items-start gap-9 lg:grid-cols-[1fr_17rem] lg:gap-x-10">
-        <div className="grid min-w-0 gap-9">
+      <div className="grid items-start gap-9 lg:grid-cols-[1fr_21rem] lg:gap-x-10">
+        {/* On a phone the two columns are one, with the next thing to do at the top. */}
+        <div className="grid min-w-0 gap-9 max-lg:contents">
           <Inspections lot={lot} />
-          <Panel
-            title="Nonconformities"
-            side={
-              lot.status !== 'REJECTED' && (
-                <Button look="secondary" onClick={() => setReporting(true)}>
-                  Report a defect
-                </Button>
-              )
-            }
-          >
-            <Nonconformities lotId={lot.id} />
-          </Panel>
+          <div className="min-w-0 max-lg:order-1">
+            <Panel
+              title="Nonconformities"
+              side={
+                lot.status !== 'REJECTED' && (
+                  <Button look="secondary" onClick={() => setReporting(true)}>
+                    Report a defect
+                  </Button>
+                )
+              }
+            >
+              <Nonconformities lotId={lot.id} />
+            </Panel>
+          </div>
           {reporting && (
             <Sheet title="Report a defect" onClose={() => setReporting(false)}>
               <p className="mb-5">
@@ -68,28 +72,37 @@ function Content({ lot }: { lot: Lot }) {
               </Form>
             </Sheet>
           )}
-          <History entityId={lot.id} />
+          <div className="min-w-0 max-lg:order-2 empty:hidden">
+            <History entityId={lot.id} />
+          </div>
         </div>
-        <div className="grid gap-9 max-lg:order-first">
-          {(lot.status === 'PENDING' || lot.status === 'ON_HOLD') && <Decision lot={lot} />}
-          <Panel title="About this lot" plain>
-            <Facts
-              items={[
-                [
-                  'Product',
-                  <TextLink to={`/products/${lot.productId}`}>{`${lot.productCode} ${lot.productName}`}</TextLink>,
-                ],
-                ['Quantity', `${lot.quantity} parts`],
-                ['Produced', formatDate(lot.producedOn)],
-                ['Recorded', <Signed at={lot.createdAt} by={lot.createdByName} />],
-                [
-                  lot.status === 'REJECTED' ? 'Rejected' : 'Released',
-                  lot.decidedAt && <Signed at={lot.decidedAt} by={lot.decidedByName} />,
-                ],
-                ['Note', lot.decisionNote],
-              ]}
-            />
-          </Panel>
+        <div className="grid min-w-0 gap-9 max-lg:contents">
+          {(lot.status === 'PENDING' || lot.status === 'ON_HOLD') && (
+            <div className="min-w-0 max-lg:order-1">
+              <Decision lot={lot} />
+            </div>
+          )}
+          <div className="min-w-0 max-lg:order-1">
+            <Panel title="About this lot" plain>
+              <Facts
+                items={[
+                  [
+                    'Product',
+                    <TextLink to={`/products/${lot.productId}`}>{`${lot.productCode} ${lot.productName}`}</TextLink>,
+                  ],
+                  ['Quantity', `${lot.quantity} parts`],
+                  ['Produced', formatDate(lot.producedOn)],
+                  ['Recorded', <Signed at={lot.createdAt} by={lot.createdByName} />],
+                  [
+                    lot.status === 'REJECTED' ? 'Rejected' : 'Released',
+                    lot.decidedAt && <Signed at={lot.decidedAt} by={lot.decidedByName} />,
+                  ],
+                  ['Note', lot.decisionNote],
+                  ['Used as is', exceptions.length > 0 ? <Exceptions of={exceptions} /> : null],
+                ]}
+              />
+            </Panel>
+          </div>
         </div>
       </div>
     </>
@@ -113,19 +126,25 @@ function Inspections({ lot }: { lot: Lot }) {
   const nonconformities = useNonconformitiesOf(lot.id)
   const open = nonconformities.data?.some((n) => n.status !== 'CLOSED' && n.status !== 'CANCELLED')
   const undecided = lot.status === 'PENDING' || lot.status === 'ON_HOLD'
-  const running = inspections.data?.some((i) => i.status === 'IN_PROGRESS')
+  const running = inspections.data?.find((i) => i.status === 'IN_PROGRESS')
+  const releasable = useDecisionCheck(lot).data?.againstRelease.length === 0
   return (
     <Panel
       title="Inspections"
       side={
-        undecided &&
-        inspections.isSuccess &&
-        nonconformities.isSuccess &&
-        !running &&
-        !open && (
-          <Button onClick={() => void start()} disabled={pending}>
-            {inspections.data.length === 0 ? 'Start inspection' : 'Inspect again'}
-          </Button>
+        running ? (
+          <Link to={`/inspections/${running.id}`} className={buttonClass()}>
+            Continue the inspection
+          </Link>
+        ) : (
+          undecided &&
+          inspections.isSuccess &&
+          nonconformities.isSuccess &&
+          !open && (
+            <Button look={releasable ? 'secondary' : 'primary'} onClick={() => void start()} disabled={pending}>
+              {inspections.data.length === 0 ? 'Start inspection' : 'Inspect again'}
+            </Button>
+          )
         )
       }
     >
@@ -160,6 +179,20 @@ function Inspections({ lot }: { lot: Lot }) {
     </Panel>
   )
 }
+
+/** Defects that were approved to stay in the lot. They belong to every decision about it, and to a released lot. */
+function useExceptions(lotId: string) {
+  return useNonconformitiesOf(lotId).data?.filter((n) => n.disposition === 'USE_AS_IS' && n.status === 'CLOSED') ?? []
+}
+
+const Exceptions = ({ of }: { of: Schemas['NonconformityView'][] }) =>
+  of.map((n) => (
+    <span key={n.id} className="block">
+      <TextLink to={`/nonconformities/${n.id}`}>
+        {ncNumber(n.number)} {n.defectTypeName}
+      </TextLink>
+    </span>
+  ))
 
 function useNonconformitiesOf(lotId: string) {
   return useQuery({
@@ -201,18 +234,24 @@ function Nonconformities({ lotId }: { lotId: string }) {
   )
 }
 
+function useDecisionCheck(lot: Lot) {
+  return useQuery({
+    queryKey: ['lots', lot.id, 'decision-check'],
+    queryFn: () => data(api.GET('/api/lots/{lotId}/decision-check', { params: { path: { lotId: lot.id } } })),
+    enabled: lot.status === 'PENDING' || lot.status === 'ON_HOLD',
+  })
+}
+
 /** Says what is missing for a release, so nobody has to know the rules by heart. */
 function Decision({ lot }: { lot: Lot }) {
   const can = useCan()
   const refresh = useRefresh()
   const [rejecting, setRejecting] = useState(false)
-  const check = useQuery({
-    queryKey: ['lots', lot.id, 'decision-check'],
-    queryFn: () => data(api.GET('/api/lots/{lotId}/decision-check', { params: { path: { lotId: lot.id } } })),
-  })
+  const check = useDecisionCheck(lot)
+  const exceptions = useExceptions(lot.id)
   const params = { path: { lotId: lot.id } }
   return (
-    <Panel title="Release">
+    <Panel title="Release" face>
       <Loaded query={check}>
         {({ againstRelease, againstRejection }) => (
           <div className="grid gap-4">
@@ -229,6 +268,12 @@ function Decision({ lot }: { lot: Lot }) {
               <p className="font-medium text-go">
                 Nothing stands in the way. {!can.decide && 'An engineer or a manager can release this lot.'}
               </p>
+            )}
+            {againstRelease.length === 0 && exceptions.length > 0 && (
+              <div>
+                <p>These defects stay in the lot, approved for use as is:</p>
+                <Exceptions of={exceptions} />
+              </div>
             )}
             {can.decide && againstRelease.length === 0 && (
               <Form

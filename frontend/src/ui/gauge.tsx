@@ -7,88 +7,183 @@ export function isWithin(value: number, { lowerLimit, upperLimit }: Limits) {
   return (lowerLimit === null || value >= lowerLimit) && (upperLimit === null || value <= upperLimit)
 }
 
-/**
- * Where a value lies between its limits, like the needle of a dial gauge. The middle half is the tolerance. A value
- * far outside stays at the edge, and one that is only just outside keeps a visible distance from the limit.
- */
-export function needlePosition(value: number, { lowerLimit, upperLimit }: Limits) {
-  if (lowerLimit !== null && upperLimit !== null) {
-    if (lowerLimit === upperLimit) return value === lowerLimit ? 50 : value < lowerLimit ? 4 : 96
-    const at = 25 + ((value - lowerLimit) / (upperLimit - lowerLimit)) * 50
-    if (value < lowerLimit) return Math.max(3, Math.min(at, 18))
-    return value > upperLimit ? Math.min(97, Math.max(at, 82)) : at
-  }
-  // With one limit there is no scale, only a right and a wrong side.
-  const inside = isWithin(value, { lowerLimit, upperLimit })
-  if (lowerLimit !== null) return inside ? 65 : 10
-  return inside ? 35 : 90
+/** 1, 2 or 5, and a power of ten: the largest such step that fits at least `parts` times into a length. */
+function step(length: number, parts: number) {
+  const rough = length / parts
+  const power = 10 ** Math.floor(Math.log10(rough))
+  return [5, 2, 1].map((n) => n * power).find((s) => s <= rough * 1.0001) ?? power
 }
 
-/** Only a picture. The text beside it says the same. */
-export function Gauge({ value, limits }: { value: number | null; limits: Limits }) {
+/**
+ * The part of the ruler that is shown. The middle half is the tolerance. With one limit, the ruler shows as much of the
+ * right side as of the wrong one, enough for all values that are not absurd.
+ */
+export function rulerOf({ lowerLimit, upperLimit }: Limits, values: number[] = []) {
+  if (lowerLimit !== null && upperLimit !== null && upperLimit > lowerLimit) {
+    const edge = (upperLimit - lowerLimit) / 2
+    return { from: lowerLimit - edge, to: upperLimit + edge }
+  }
+  const limit = lowerLimit ?? upperLimit ?? 0
+  const size = Math.abs(limit) || 1
+  const far = Math.max(0, ...values.map((v) => Math.abs(v - limit))) * 1.25
+  // Nothing measured in a workshop is below zero when its limit is not.
+  const reach = Math.min(Math.max(far, size / 4), size)
+  return { from: limit - reach, to: limit + reach }
+}
+
+/** In percent of the ruler. What lies beyond it stays at its end. */
+export function placeOn({ from, to }: { from: number; to: number }, value: number) {
+  return Math.min(99, Math.max(1, ((value - from) / (to - from)) * 100))
+}
+
+const round = (n: number) => Number(n.toFixed(6))
+
+/**
+ * One ruler for all samples, so that a drift is seen at once. It is only a picture: the values, and how far one lies
+ * outside, stand in words above it.
+ */
+export function Ruler({ values, limits }: { values: (number | null)[]; limits: Limits }) {
+  const known = values.filter((v) => v !== null)
+  const ruler = rulerOf(limits, known)
+  const length = ruler.to - ruler.from
+  const major = step(length, 6)
+  const minor = major / 10
+  const first = Math.ceil(round(ruler.from / minor))
+  const last = Math.floor(round(ruler.to / minor))
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => first + i)
   const { lowerLimit, upperLimit } = limits
-  const from = lowerLimit === null ? 0 : 25
-  const to = upperLimit === null ? 100 : 75
-  const at = value === null ? null : needlePosition(value, limits)
-  const within = value !== null && isWithin(value, limits)
-  // Longer numbers would run into each other. The limits are also in the heading above.
-  const readable = [lowerLimit, upperLimit].every((limit) => String(limit ?? '').length <= 6)
+  const bounds = [lowerLimit, upperLimit].filter((l) => l !== null)
+  const at = (value: number) => ((value - ruler.from) / length) * 100
+  const digits = Math.max(0, ...[major, ...bounds].map((n) => (String(round(n)).split('.')[1] ?? '').length))
+  // Two samples with the same value share one needle.
+  const needles = new Map<number, number[]>()
+  values.forEach((v, i) => v !== null && needles.set(v, [...(needles.get(v) ?? []), i + 1]))
   return (
-    <div aria-hidden="true">
-      <div className="relative h-6">
-        <div className="absolute inset-x-0 top-2 h-2 rounded-full bg-line" />
+    <div aria-hidden="true" className="relative -mt-2 h-33 overflow-hidden tabular-nums select-none">
+      {lowerLimit !== null && (
         <div
-          className={`absolute top-2 h-2 transition-colors ${value === null ? 'bg-field/35' : 'bg-go/40'} ${from === 0 ? 'rounded-l-full' : ''} ${to === 100 ? 'rounded-r-full' : ''}`}
-          style={{ left: `${from}%`, right: `${100 - to}%` }}
+          className="beyond absolute bottom-0 left-0 h-21 border-r-2 border-ink"
+          style={{ width: `${at(lowerLimit)}%` }}
         />
-        {at !== null && !within && (
-          <div
-            className="absolute top-2 h-2 bg-stop/45"
-            style={at < from ? { left: `${at}%`, right: `${100 - from}%` } : { left: `${to}%`, right: `${100 - at}%` }}
-          />
-        )}
-        {lowerLimit !== null && <Limit at={from} />}
-        {upperLimit !== null && <Limit at={to} />}
-        {at !== null && (
-          <div
-            className={`absolute top-0 h-6 w-1.5 -translate-x-1/2 rounded-full ring-2 ring-paper transition-[left,background-color] duration-500 ease-settle ${within ? 'bg-go' : 'bg-stop'}`}
-            style={{ left: `${at}%` }}
-          />
-        )}
-      </div>
-      {readable && (
-        <div className="relative h-4 text-xs leading-4 text-muted tabular-nums">
-          {lowerLimit !== null && <Figure at={from}>{lowerLimit}</Figure>}
-          {upperLimit !== null && <Figure at={to}>{upperLimit}</Figure>}
-        </div>
       )}
+      {upperLimit !== null && (
+        <div
+          className="beyond absolute right-0 bottom-0 h-21 border-l-2 border-ink"
+          style={{ width: `${100 - at(upperLimit)}%` }}
+        />
+      )}
+      <svg className="absolute inset-x-0 bottom-0 h-21 w-full text-ink" stroke="currentColor">
+        <path d="M0 1H9999" strokeWidth="2" />
+        {ticks.map((n) => {
+          const size = n % 10 === 0 ? 30 : n % 5 === 0 ? 20 : 12
+          const x = `${at(n * minor)}%`
+          return (
+            <line
+              key={n}
+              x1={x}
+              x2={x}
+              y1="1"
+              y2={size}
+              strokeWidth={size === 30 ? 1.75 : 1}
+              className={size === 12 ? 'max-sm:hidden' : ''}
+            />
+          )
+        })}
+      </svg>
+      {ticks
+        .filter((n) => n % 10 === 0)
+        .map((n) => n * minor)
+        .filter((v) => at(v) > 3 && at(v) < 97 && bounds.every((b) => Math.abs(at(b) - at(v)) > 8))
+        .map((v) => (
+          <Figure key={v} at={at(v)} className="text-muted max-sm:hidden">
+            {v.toFixed(digits)}
+          </Figure>
+        ))}
+      {bounds.map((b) => (
+        <Figure key={b} at={at(b)} className="text-lg font-semibold">
+          {b.toFixed(digits)}
+        </Figure>
+      ))}
+      {[...needles].map(([value, numbers]) => (
+        <div
+          key={numbers[0]}
+          className={`absolute bottom-20.5 grid w-24 -translate-x-1/2 justify-items-center transition-[left] duration-500 ease-settle ${
+            isWithin(value, limits) ? 'text-ink' : 'z-1 text-stop'
+          }`}
+          style={{ left: `${placeOn(ruler, value)}%` }}
+        >
+          {/* Points away from the ruler if the value lies beyond it. */}
+          <svg viewBox="0 0 20 18" className="h-4.5 w-5 overflow-visible" fill="currentColor">
+            <path d={value > ruler.to ? 'M-4 0v18L10 9z' : value < ruler.from ? 'M24 0v18L10 9z' : 'M1 0h18L10 18z'} />
+          </svg>
+        </div>
+      ))}
+      {labelsOf(ruler, limits, needles).map((label) => (
+        <span
+          key={label.samples.join()}
+          className={`absolute bottom-25 w-24 -translate-x-1/2 text-center text-xl leading-6 font-semibold ${
+            label.within ? 'text-ink' : 'z-1 text-stop'
+          }`}
+          style={{ left: `${label.at}%` }}
+        >
+          {label.samples.join(', ')}
+        </span>
+      ))}
     </div>
   )
 }
 
-const Limit = ({ at }: { at: number }) => (
-  <div className="absolute top-1 h-4 w-px -translate-x-1/2 bg-field" style={{ left: `${at}%` }} />
-)
+/** The numbers of the samples above their needles. Needles that stand close together share one label. */
+function labelsOf(ruler: ReturnType<typeof rulerOf>, limits: Limits, needles: Map<number, number[]>) {
+  const labels: { at: number; end: number; within: boolean; samples: number[] }[] = []
+  for (const [value, samples] of [...needles].sort(([a], [b]) => a - b)) {
+    const at = placeOn(ruler, value)
+    const within = isWithin(value, limits)
+    const last = labels.at(-1)
+    if (last && last.within === within && at - last.end < 3) {
+      last.at += (at - last.end) / 2
+      last.end = at
+      last.samples.push(...samples)
+    } else labels.push({ at, end: at, within, samples: [...samples] })
+  }
+  return labels
+}
 
-const Figure = ({ at, children }: { at: number; children: number }) => (
-  <span className="absolute -translate-x-1/2" style={{ left: `${at}%` }}>
+const Figure = ({ at, className, children }: { at: number; className: string; children: string }) => (
+  <span
+    className={`absolute bottom-5 -translate-x-1/2 rounded-lg bg-paper px-1.5 leading-6 ${className}`}
+    style={{ left: `${at}%` }}
+  >
     {children}
   </span>
 )
 
-/** The gauge as the sign of the application, on the page where people sign in. */
-export function SignGauge() {
+/** The ruler as the sign of the application, on the page where people sign in. */
+export function SignRuler() {
+  const ticks = Array.from({ length: 81 }, (_, i) => i)
   return (
-    <div aria-hidden="true" className="relative mx-auto h-16 w-full max-w-md">
-      <div
-        className="absolute inset-x-0 top-6 h-4 opacity-50"
-        style={{
-          background: 'repeating-linear-gradient(90deg, var(--color-field) 0 1px, transparent 1px 5%)',
-          maskImage: 'linear-gradient(90deg, transparent, #000 20% 80%, transparent)',
-        }}
-      />
-      <div className="absolute inset-x-1/4 top-6 h-4 border-x-2 border-go bg-go/15" />
-      <div className="needle-settles absolute top-2 left-1/2 h-12 w-1.5 -translate-x-1/2 rounded-full bg-accent" />
+    <div aria-hidden="true" className="relative h-44 w-full overflow-hidden text-ink select-none">
+      <div className="beyond absolute bottom-0 left-0 h-28 w-1/4 border-r-2 border-ink" />
+      <div className="beyond absolute right-0 bottom-0 h-28 w-1/4 border-l-2 border-ink" />
+      <svg className="absolute inset-x-0 bottom-0 h-28 w-full" stroke="currentColor">
+        <path d="M0 1H9999" strokeWidth="2" />
+        {ticks.map((n) => (
+          <line
+            key={n}
+            x1={`${n * 1.25}%`}
+            x2={`${n * 1.25}%`}
+            y1="1"
+            y2={n % 10 === 0 ? 50 : n % 5 === 0 ? 33 : 20}
+            strokeWidth={n % 10 === 0 ? 2 : 1}
+            className={n % 5 === 0 ? '' : 'max-sm:hidden'}
+          />
+        ))}
+      </svg>
+      <div className="needle-settles absolute inset-x-0 bottom-28 flex justify-center">
+        <svg viewBox="0 0 20 18" className="h-8 w-9" fill="currentColor">
+          <path d="M1 0h18L10 18z" />
+        </svg>
+      </div>
     </div>
   )
 }

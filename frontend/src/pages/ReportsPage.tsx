@@ -115,9 +115,9 @@ export function ReportsPage() {
                       cell: (r) => (
                         <>
                           <TextLink to={`/nonconformities?defect=${r.defectTypeId}`}>{r.name}</TextLink>
-                          <div aria-hidden="true" className="mt-2 h-1.5 rounded-full bg-wash">
+                          <div aria-hidden="true" className="mt-2 h-1.5 bg-line">
                             <div
-                              className="h-full rounded-full bg-accent"
+                              className="h-full bg-accent"
                               style={{ width: `${(r.nonconformities / most) * 100}%` }}
                             />
                           </div>
@@ -163,13 +163,13 @@ function Months({ rows }: { rows: Month[] }) {
   const height = (lots: number) => ({ height: `${(lots / most) * 5}rem` })
   return (
     <>
-      <ul aria-hidden="true" className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+      <ul aria-hidden="true" className="mt-4 mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
         <li className="flex items-center gap-2">
-          <span className="size-2.5 rounded-xs bg-stop" />
-          Rejected by an inspection
+          <span className="size-2.5 bg-stop" />
+          Rejected by an inspection, share below the month
         </li>
         <li className="flex items-center gap-2">
-          <span className="size-2.5 rounded-xs bg-accent/25" />
+          <span className="size-2.5 bg-field" />
           Accepted
         </li>
       </ul>
@@ -179,14 +179,14 @@ function Months({ rows }: { rows: Month[] }) {
             key={r.month}
             className={`min-w-0 flex-1 text-center tabular-nums ${i < rows.length - 6 ? 'max-sm:hidden' : ''}`}
           >
-            <p className="mb-1.5 font-semibold">{share(r)}</p>
-            <div className="mx-1 grid gap-0.5 overflow-hidden rounded-t-lg sm:mx-auto sm:w-3/5 sm:max-w-14">
-              <div className="bg-accent/25" style={height(r.inspected - r.rejected)} />
+            <p className="mb-1.5 text-muted">{r.inspected || ''}</p>
+            <div className="mx-1 grid gap-0.5 sm:mx-auto sm:w-3/5 sm:max-w-14">
+              <div className="bg-field" style={height(r.inspected - r.rejected)} />
               {r.rejected > 0 && <div className="bg-stop" style={height(r.rejected)} />}
             </div>
             <div className="border-t border-field pt-1.5 leading-5">
               <p className="font-medium">{shortMonth.format(firstDay(r.month))}</p>
-              <p className="text-sm text-muted">{r.inspected === 0 ? 'none' : `${r.rejected} of ${r.inspected}`}</p>
+              <p className={r.rejected > 0 ? 'font-semibold text-stop' : 'text-muted'}>{share(r) || 'none'}</p>
             </div>
           </div>
         ))}

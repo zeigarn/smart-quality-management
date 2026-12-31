@@ -117,6 +117,7 @@ beforeEach(() => {
   sessionStorage.clear()
   fetch.mockImplementation(answer)
   vi.stubGlobal('scrollTo', vi.fn())
+  Element.prototype.scrollIntoView = vi.fn()
   // jsdom knows the element, but not these two functions.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true
@@ -148,6 +149,34 @@ it('never removes what someone else has measured in the meantime', async () => {
       ]),
     ),
   )
+})
+
+it('keeps the saved value when a new one cannot be read', async () => {
+  server.values = new Map([
+    [1, 20.1],
+    [2, 19.99],
+  ])
+  open()
+  await userEvent.type(await sample(2), '20.00')
+  expect(await sample(2)).toHaveValue('19.9920.00')
+  await userEvent.type(await sample(3), '20.3')
+  await press('Save')
+  expect(await screen.findByText('Saved, but not the value that cannot be read')).toBeInTheDocument()
+  expect(server.values).toEqual(
+    new Map([
+      [1, 20.1],
+      [2, 19.99],
+      [3, 20.3],
+    ]),
+  )
+  expect(screen.getByText(/not saved yet/)).toBeInTheDocument()
+})
+
+it('replaces the old value of the next field', async () => {
+  server.values = new Map([[2, 19.99]])
+  open()
+  await userEvent.type(await sample(1), '20.1{Enter}20.00')
+  expect(await sample(2)).toHaveValue('20.00')
 })
 
 it('knows that everything is saved, in whatever order it was typed', async () => {

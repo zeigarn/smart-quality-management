@@ -33,6 +33,8 @@ test('from a failed measurement to the approved release of the lot', async ({ br
   await operator.getByRole('button', { name: 'Complete' }).click()
   await operator.getByRole('button', { name: 'Reject lot and complete' }).click()
   await expect(operator.getByLabel('Description')).toHaveAttribute('aria-invalid', 'true')
+  await operator.getByLabel('Defect type').selectOption({ label: 'Out of tolerance' })
+  await operator.getByLabel('Severity').selectOption({ label: 'Major' })
   await operator.getByLabel('Parts affected').fill('3')
   await operator.getByLabel('Description').fill('Flatness too large')
   await operator.getByRole('button', { name: 'Reject lot and complete' }).click()
@@ -64,6 +66,8 @@ test('from a failed measurement to the approved release of the lot', async ({ br
   await second.getByRole('button', { name: 'Release lot' }).click()
   await expect(second.getByText('Released', { exact: true }).first()).toBeVisible()
   await expect(second.getByText('Lot released by Paolo Neri')).toBeVisible()
+  // Whoever looks at the released lot sees that it was released with a defect.
+  await expect(second.getByText('Used as is', { exact: true })).toBeVisible()
 })
 
 test('from a reported defect to a verified corrective action', async ({ browser }) => {
@@ -71,6 +75,7 @@ test('from a reported defect to a verified corrective action', async ({ browser 
   await newLot(operator, FLANGE)
   await operator.getByRole('button', { name: 'Report a defect' }).click()
   await operator.getByLabel('Defect type').selectOption({ label: 'Surface damage' })
+  await operator.getByLabel('Severity').selectOption({ label: 'Major' })
   await operator.getByLabel('Parts affected').fill('2')
   await operator.getByLabel('Description').fill('Dents from the box')
   await operator.getByRole('button', { name: 'Report defect' }).click()
@@ -147,6 +152,7 @@ test('a new account replaces its password, and closing it ends the work at once'
   await admin.getByRole('button', { name: 'New account' }).click()
   await admin.getByLabel('E-mail address').fill(email)
   await admin.getByLabel('Full name').fill(name)
+  await admin.getByLabel('Role').selectOption({ label: 'Operator' })
   await admin.getByRole('button', { name: 'Create account' }).click()
   const issued = admin.getByRole('dialog', { name: 'Temporary password' })
   await expect(issued).toContainText(name)
@@ -216,6 +222,7 @@ test('parts with two defects leave the lot only once', async ({ browser }) => {
     await engineer.goto(lot.url)
     await engineer.getByRole('button', { name: 'Report a defect' }).click()
     await engineer.getByLabel('Defect type').selectOption({ label: defect })
+    await engineer.getByLabel('Severity').selectOption({ label: 'Major' })
     await engineer.getByLabel('Parts affected').fill('40')
     await engineer.getByLabel('Description').fill('Found while packing')
     await engineer.getByRole('button', { name: 'Report defect' }).click()

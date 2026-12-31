@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- A Q for quality. Its tail is the needle of a dial gauge. -->
-  <rect width="64" height="64" rx="15" fill="#2142ab"/>
-  <circle cx="31" cy="31" r="16" fill="none" stroke="#fff" stroke-width="7.2"/>
-  <path d="M33 33 50 50" stroke="#2142ab" stroke-width="16"/>
-  <path d="m33.6 33.6 14.8 14.8" stroke="#fff" stroke-width="7.6" stroke-linecap="round"/>
+  <style>
+    path { stroke: #14171a }
+    @media (prefers-color-scheme: dark) { path { stroke: #eef0ec } }
+  </style>
+  <path d="M47 41a22 22 0 1 0-6 6M33 33l25 25" fill="none" stroke-width="8"/>
 </svg>
