@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.1] - 2027-01-01
+
+One detail of the ruler. The database stays as it is.
+
 ### Changed
 
 - The number of a sample slides along the ruler together with its needle. Before, it jumped to its new place.
@@ -94,6 +98,7 @@ First release.
 - Sample data of a made-up company
 - Docker Compose files for normal use and for the sample data
 
+[1.2.1]: https://github.com/zeigarn/smart-quality-management/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/zeigarn/smart-quality-management/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/zeigarn/smart-quality-management/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/zeigarn/smart-quality-management/compare/v1.0.0...v1.0.1
